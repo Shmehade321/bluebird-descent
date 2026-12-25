@@ -37,7 +37,7 @@ flowchart LR
 
 | File | How it is read | If it is damaged or hostile |
 |---|---|---|
-| `career.json` | Parsed as JSON. Each top-level value must have the expected type | The backup is tried, then a new career starts |
+| `career.json` | Parsed as JSON. The file must be a version 1 career, and each top-level value must have the expected type | If the file cannot be read or is not version 1, the backup is tried, then a new career starts. If only one value is missing or has the wrong type, that value alone goes back to its default and the backup is not used |
 | `ghosts/*.bin` | Read as plain values with object decoding off. Version and course length must match | An unexpected version or length is ignored |
 | `settings.cfg` | Read with Godot's settings parser | **Treat it as trusted.** The format can name a Godot resource to load, so do not use a settings file from someone else |
 | `BluebirdDescent.pck` | Contains the game's code | **Treat it as a program.** Anyone who can replace it can change what the game does |
@@ -46,7 +46,7 @@ Saves are not encrypted or signed. A player can edit their own money and medals,
 
 ### How a save is written
 
-A crash part way through a save leaves the old file or its backup in place.
+With a healthy save, a crash part way through writing leaves the old file or its backup in place. After a recovery from the backup, the next save copies the damaged file over that backup before the new save takes its place. If you suspect damage, copy both files somewhere safe before playing on.
 
 ```mermaid
 sequenceDiagram
