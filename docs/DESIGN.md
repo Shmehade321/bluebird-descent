@@ -93,17 +93,19 @@ same run, so medal times, ghosts and tests can be trusted. Rendering interpolate
 
 ```mermaid
 stateDiagram-v2
-    direction LR
     [*] --> Ground
-    Ground --> Air: jump, or the snow drops away
-    Air --> Ground: lands within 58° of spin and 62° of flip
-    Air --> Rail: touches a rail
-    Rail --> Air: end of the rail, or jump
-    Air --> Crash: bad angle or a very hard landing
-    Ground --> Crash: hits a tree or rock
-    Crash --> Ground: 1.9 seconds, back on the line
-    Ground --> Done: past the finish
+    Ground --> Air: jump or drop-off
+    Air --> Ground: good landing
+    Air --> Rail: meets a rail
+    Rail --> Air: end or jump
+    Air --> Crash: bad landing
+    Ground --> Crash: tree or rock
+    Crash --> Ground: after 1.9 s
+    Ground --> Done: finish
 ```
+
+A landing holds if the skis are within 58 degrees of a straight or backwards line, the flip is within
+62 degrees of complete, and the impact is not too hard.
 
 On snow, the skis turn first and the skier's path follows only as fast as the snow grips. The gap between
 the two is the skid, which costs speed. Ice, groomed snow and powder differ in grip and drag, and skis

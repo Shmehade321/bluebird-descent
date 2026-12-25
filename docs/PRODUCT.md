@@ -17,15 +17,15 @@ Bluebird Descent is a single-player skiing game for Windows, set over one Americ
 ## The player's loop
 
 ```mermaid
-flowchart LR
-    A[Pick an event<br/>on the tour map] --> B[Story scene<br/>and briefing]
+flowchart TB
+    A[Tour map] --> B[Story and briefing]
     B --> C[Ski the run]
-    C --> D[Medal, prize money,<br/>new personal best]
-    D --> E[Locker:<br/>skis and outfits]
-    E --> A
-    D --> A
-    F[Free ski and<br/>today's run] --> C
+    C --> D[Medal and money]
+    D --> E[Locker]
+    E -->|new skis, next event| A
 ```
+
+Free ski and the daily run skip the story and go straight to the snow. They pay prize money too.
 
 ## The season
 

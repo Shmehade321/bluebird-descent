@@ -63,7 +63,7 @@ sequenceDiagram
 ## Getting and building the game safely
 
 ```mermaid
-flowchart LR
+flowchart TB
     GO[Godot 4.8 release<br/>on GitHub] -->|HTTPS| H{SHA-512 matches<br/>the published sum?}
     H -- no --> X[Delete and stop]
     H -- yes --> B[tools/build.ps1]
