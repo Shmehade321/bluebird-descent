@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Shmehade321. All rights reserved, not under the GPL: see LICENSING.md.
 """Turns Poly Haven's scanned firs (CC0, millions of triangles) into cheap game trees.
 
 usage: make_trees.py <folder with fir_tree_01/ and fir_sapling_medium/>. For each tree writes

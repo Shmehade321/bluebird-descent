@@ -133,7 +133,7 @@ flowchart LR
     PH2[Poly Haven<br/>sky photographs] --> S[make_skies.py] --> SK[5 sky panoramas]
     PH3[Poly Haven<br/>textures] --> F[fetch_textures.py] --> TX[Rock, wood, stone,<br/>cloth, snow]
     US[USGS<br/>elevation data] --> R[make_ranges.py] --> RG[6 real mountain ranges]
-    MH[MakeHuman body] --> K[make_skier.py] --> SR[Skier with<br/>simulated cloth]
+    MH[MakeHuman body] --> K[Skier script,<br/>not published] --> SR[Skier with<br/>simulated cloth]
     NE[Natural Earth] --> M[make_map.py] --> MP[Tour map]
     CODE[Code only] --> G[make_models.py<br/>make_audio.py<br/>make_snow.py] --> OT[Buildings, lifts, gear,<br/>all sound and music, ski marks]
 ```

@@ -113,4 +113,4 @@ The first build downloads Godot 4.8 into `.tools` and checks it against the publ
 
 ## License
 
-The code is open source under the [GNU GPL version 3](LICENSE). The original artwork, sound and music, and the name Bluebird Descent, are reserved. If you share a game built from this code, publish its source under the same license, use your own artwork and pick a different name. [LICENSING.md](LICENSING.md) has the details.
+The code is open source under the [GNU GPL version 3](LICENSE). The original artwork, sound and music, the scripts that make them, and the name Bluebird Descent, are reserved. If you share a game built from this code, publish its source under the same license, use your own artwork and pick a different name. [LICENSING.md](LICENSING.md) has the details.

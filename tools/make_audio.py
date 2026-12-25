@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Shmehade321. All rights reserved, not under the GPL: see LICENSING.md.
 """Synthesises every sound and music track in the game into assets/audio/*.ogg."""
 import pathlib
 from concurrent.futures import ProcessPoolExecutor

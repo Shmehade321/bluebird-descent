@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Shmehade321. All rights reserved, not under the GPL: see LICENSING.md.
 """Builds every 3D model in the game from code and writes assets/models/*.bbm.
 
 BBM layout: uint32 header length, JSON header, then little-endian arrays. One file holds one mesh.

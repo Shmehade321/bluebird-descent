@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Shmehade321. All rights reserved, not under the GPL: see LICENSING.md.
 """Groomed-piste detail: old ski tracks and edge marks as a tiling normal map (24 m square, 1024 px).
 R,G = surface slope in x and z, B = height."""
 import pathlib, numpy as np
