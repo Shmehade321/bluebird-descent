@@ -15,6 +15,7 @@ uniform sampler2D pano : filter_linear, repeat_enable;
 uniform float photo = 0.0;
 uniform vec3 gain = vec3(1.0);
 uniform float warp = 1.0;
+uniform float haze_top = 0.085;
 uniform float sun_az = 0.0;
 uniform vec3 bounce : source_color = vec3(0.7);
 
@@ -31,7 +32,7 @@ void sky() {
 		float az = atan(d.x, -d.z) + sun_az;
 		vec3 e = textureLod(pano, vec2(az / 6.2831853 + 0.5, clamp(1.0 - pow(el, warp), 0.001, 0.998)), 0.0).rgb;
 		c = e / max(vec3(1.0) - e, vec3(0.02)) * gain;
-		c = mix(c, low, 0.90 * (1.0 - smoothstep(0.0, 0.085, d.y)));      // haze where the sky meets the land
+		c = mix(c, low, 0.90 * (1.0 - smoothstep(haze_top * 0.4 - 0.034, haze_top, d.y)));      // haze where the sky meets the land
 	}
 	if (LIGHT0_ENABLED) {
 		float s = max(dot(d, LIGHT0_DIRECTION), 0.0);

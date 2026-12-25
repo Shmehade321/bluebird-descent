@@ -24,8 +24,10 @@ void fragment() {
 	vec4 c = texture(map, UV);
 	vec2 px = UV * vec2(textureSize(map, 0));
 	float mip = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	if (c.a * (1.0 + mip * 0.25) < 0.42) discard;
+	if (c.a * (1.0 + mip * 0.15) < 0.42) discard;
 	vec4 n4 = texture(nor, UV);
+	n4.a = min(n4.a * 1.35, 1.0);
+	if (UV.y > 0.5 && UV.y < 0.75) c.rgb *= 0.72;                    // the third tree's photographs are brighter than the rest
 	vec3 wn = normalize(rot * (n4.xyz * 2.0 - 1.0));
 	ALBEDO = fir_albedo(c.rgb, n4.a, wn, 1.0);
 	ROUGHNESS = 0.9; SPECULAR = 0.1;

@@ -35,6 +35,6 @@ The first build downloads Godot 4.8 into `.tools` and checks it against the publ
 
 ## Performance
 
-1920x1080, heaviest tour course unless noted: RTX 3050 Laptop, High: 191 fps average. Intel Iris Xe, Medium: 106 fps; High (Notch Cup): 94 fps. About 375 MB of memory at the title screen. Low, Medium, High and Ultra presets are picked for the graphics chip on first launch, and 3D resolution drops briefly if the frame rate dips.
+1920x1080, average frames per second on the two busiest courses (Notch Cup with four racers, Crown final): RTX 3050 Laptop, High: 205 and 214. Intel Iris Xe, Medium: 75 to 90 and 66 to 88; Low: 135 and 88. Results on the Intel chip vary by about 20% from run to run. The first launch on a new machine prepares the graphics and can take 10 to 25 seconds to load on Intel; later loads take 1 to 5 seconds. Low, Medium, High and Ultra presets are picked for the graphics chip on first launch, and 3D resolution drops briefly if the frame rate dips.
 
 `docs/DESIGN.md` explains the design. Credits and licenses are in `THIRD_PARTY.md`.

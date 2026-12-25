@@ -170,9 +170,6 @@ def make_lodge(name, stone, main, w, d, h):
     for sg in (-1, 1):
         n = max(2, int(d / 3.4))
         for i in range(n): m.box((sg * w / 2, 2.6, (i - (n - 1) / 2) * d / n), (.16, 1.4, 1.5), GLOW)
-    r = np.random.default_rng(int(w)); a = np.linspace(0, 2 * np.pi, 41)                         # snow banked against the walls
-    sq = lambda k: np.stack([np.clip(np.cos(a) * 1.45, -1, 1) * (w / 2 + k), np.clip(np.sin(a) * 1.45, -1, 1) * (d / 2 + k)], 1); rows = [np.c_[q[:, 0], np.full(41, y) + np.r_[z[:-1], z[0]], q[:, 1]] for q, y, z in ((sq(.1), 1.55, r.uniform(-.3, .3, 41)), (sq(1.3), .95, r.uniform(-.2, .2, 41)), (sq(3.4), -.6, r.uniform(-.1, .1, 41)))]
-    P = np.vstack(rows); m.add(P, unit(np.c_[P[:, 0] / w, np.full(len(P), .55), P[:, 2] / d]), SNOW, [f for i in range(2) for j in range(40) for f in ([i * 41 + j, i * 41 + j + 1, i * 41 + 41 + j], [i * 41 + j + 1, i * 41 + 42 + j, i * 41 + 41 + j])])
     m.box((w * .27, 1 + h + rh * .75, d * .2), (1.1, rh * .9, 1.1), stone, top=SNOW)
     m.box((0, .9, -d / 2 - 2), (w + 1, .25, 4), WOOD, top=V(.55, .42, .32, 0))
     for i in range(7): m.box(((i - 3) * w / 6.2, 1.5, -d / 2 - 3.9), (.12, 1.1, .12), WOOD)
@@ -215,7 +212,7 @@ def make_props():
     P, U = np.array(P, float), np.array(U, float); F = np.array([f for k in range(3) for i in range(16) for f in ([k * 17 + i, k * 17 + i + 1, k * 17 + 17 + i], [k * 17 + i + 1, k * 17 + 18 + i, k * 17 + 17 + i])])
     write("net", P, np.tile(V(1, 0, 0), (len(P), 1)), np.tile(V(1, 1, 1, 1), (len(P), 1)), F, uv=U)
     m = Mesh()                                                       # sponsor banner, 6 m along x
-    m.box((0, .65, 0), (6, 1.1, .10), V(1, 1, 1, .0)); m.box((0, .65, .055), (5.7, .22, .02), V(.95, .96, .98, 0)); m.box((0, .65, -.055), (5.7, .22, .02), V(.95, .96, .98, 0))
+    m.box((0, .65, 0), (6, 1.1, .10), V(1, 1, 1, .0))
     for x in (-2.9, 2.9): m.tube((x, -.6, 0), (x, 1.3, 0), .05, .05, DARK, 5)
     m.save("banner")
     m = Mesh(); m.tube((0, -.5, 0), (0, 1.9, 0), .017, .014, V(1, 1, 1, 1), 6); m.save("gate_pole")

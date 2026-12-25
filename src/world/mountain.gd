@@ -407,14 +407,51 @@ func _place(name: String, x: float, s: float, yaw := 0.0, scale := 1.0, sink := 
 	n.position = course.point(x, s, -sink); n.rotation.y = yaw; n.scale = Vector3.ONE * scale
 	n.visibility_range_end = 900.0
 	add_child(n)
+	if name in BASE: _bank(n, BASE[name] * scale)
 	return n
+
+
+const BASE := {lodge = Vector2(7.6, 10.1), cabin = Vector2(3.6, 4.6)}      # half width and depth
+
+## Snow drifted against a building's walls. It follows the slope, so nothing hangs in the air on the downhill side.
+func _bank(n: Node3D, half: Vector2) -> void:
+	const N := 48; const OUT := [0.0, 0.18, 0.42, 0.70, 1.0]
+	var pos := PackedVector3Array(); var nor := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	var ground := func(p: Vector3) -> float: return macro(p.x, -p.z)
+	for i in N + 1:
+		var a := TAU * i / N; var d := Vector2(cos(a), sin(a))
+		var wall := d / maxf(absf(d.x) / half.x, absf(d.y) / half.y)
+		var turn := Basis(Vector3.UP, n.rotation.y); var w := n.position + turn * Vector3(wall.x, 0, wall.y); var away := turn * Vector3(d.x, 0, d.y)
+		var top := maxf(ground.call(w) + 0.5, n.position.y + 1.25 + 0.25 * sin(a * 5.0 + n.position.x))
+		var long := clampf((top - ground.call(w)) * 2.6, 2.0, 11.0)
+		for t: float in OUT:
+			var p := w + away * (t * long - 0.3)
+			p.y = lerpf(top, ground.call(p) - 0.12, 1.0 - (1.0 - t) * (1.0 - t)); pos.append(p - n.position)
+			col.append(Color(0.56, 0, _lamp_at(p), 1)); uv.append(Vector2(500, 0)); nor.append(Vector3.UP)
+	var m := OUT.size()
+	for i in N + 1:
+		for j in m:
+			var k := i * m + j
+			var e := (pos[((i + 1) % N) * m + j] - pos[((i - 1 + N) % N) * m + j]).cross(pos[i * m + mini(j + 1, m - 1)] - pos[i * m + maxi(j - 1, 0)]).normalized()
+			if e.y < 0.0: e = -e
+			var g := Vector3(ground.call(n.position + pos[k] - Vector3(2, 0, 0)) - ground.call(n.position + pos[k] + Vector3(2, 0, 0)), 4.0, ground.call(n.position + pos[k] - Vector3(0, 0, 2)) - ground.call(n.position + pos[k] + Vector3(0, 0, 2))).normalized()
+			nor[k] = e.lerp(g, OUT[j]).normalized()                    # takes on the slope's own shading at the edge
+			if i < N and j < m - 1:
+				for q: Array in [[k, k + 1, k + m], [k + 1, k + m + 1, k + m]]:
+					if (pos[q[1]] - pos[q[0]]).cross(pos[q[2]] - pos[q[0]]).y > 0.0: q.reverse()
+					idx.append_array(q)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pos; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var node := MeshInstance3D.new(); node.mesh = mesh; node.position = n.position; node.material_override = snow_mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; node.visibility_range_end = 900.0; add_child(node)
 
 
 func _building() -> ShaderMaterial:
 	var t := "res://assets/textures/"
 	return Models.shared("building%d" % int(lamps.size() > 0), "building", {plank = load(t + "weathered_plank_siding_diffuse.jpg"), plank_n = load(t + "weathered_plank_siding_nor_gl.jpg"),
 		stone = load(t + "rustic_stone_wall_diffuse.jpg"), stone_n = load(t + "rustic_stone_wall_nor_gl.jpg"), snow_n = load(t + "snow_02_nor_gl.jpg"),
-		lit = 1.5 if lamps.size() else {"golden": 0.7, "storm": 0.6, "overcast": 0.35}.get(course.spec.sky, 0.32)})
+		lit = 1.5 if lamps.size() else {"golden": 0.7, "storm": 0.6, "overcast": 0.35}.get(course.spec.sky, 0.65)})
 
 
 func _gates() -> void:
@@ -532,8 +569,8 @@ func _banner(x: float, s: float, sg: float, i: int) -> void:
 	var n := _place("banner", x, s)
 	var along := (course.point(x, s + 3.0) - course.point(x, s - 3.0)) / 6.0        # leans with the hill, so the fence has no gaps
 	n.basis = Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized())
-	var t := _sign(["BLUEBIRD", "AMERICAN WINTER TOUR", "HALLORAN SKI CO", "SKI PATROL"][i % 4], 58, Color("14213d") if i % 4 == 2 else Color.WHITE)
-	t.transform = Transform3D(Basis(-along * sg, Vector3.UP, Vector3(-sg, 0, 0)), n.position + Vector3(-sg * 0.075, 0.65, 0)); add_child(t)
+	var t := _sign(["BLUEBIRD", "AMERICAN WINTER TOUR", "HALLORAN SKI CO", "SKI PATROL"][i % 4], 74, Color("14213d") if i % 4 == 2 else Color.WHITE)
+	t.transform = Transform3D(Basis(-along * sg, Vector3.UP, Vector3(-sg, 0, 0)), n.position + Vector3(-sg * 0.06, 0.65, 0)); add_child(t)
 	var c: Color = [Color("0f3c86"), Color("d8342f"), Color("f2b035"), Color("1f6b4f")][i % 4]
 	n.material_override = Models.shared("banner%d" % (i % 4), "prop", {tint = c, use_tint = true, lamp = Vector3.ONE * (0.35 if lamps.size() else 0.0)})
 	n.visibility_range_end = 300.0

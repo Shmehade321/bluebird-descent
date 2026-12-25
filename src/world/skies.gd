@@ -9,7 +9,7 @@ const P := {
 	sunset = {elev = 8.0, az = -34.0, sun = "ff9a5c", energy = 1.55, ambient = "8088cc", amb = 0.60, top = "27407f", mid = "a870a0", low = "ffa468", fog = "e39c86", density = 0.00022, cover = 0.42, lit = "ffb98a", dark = "8d5c86", flakes = 0.0, pano = "sunset", real = 6.1, gain = [0.62, 0.56, 0.60], bounce = "c09a98"},
 	night = {elev = 42.0, az = 25.0, sun = "8fb0ff", energy = 0.26, ambient = "3a4d80", amb = 0.44, top = "040a1c", mid = "0b1836", low = "1b2c52", fog = "131f40", density = 0.0010, cover = 0.34, lit = "26355c", dark = "101a36", flakes = 1.0, stars = 0.7, lamps = 1.0, glow = 0.35, bounce = "141c30"},
 	aurora = {elev = 28.0, az = -20.0, sun = "a9c8ff", energy = 0.62, ambient = "50687f", amb = 0.72, top = "050d26", mid = "0f2a50", low = "2c5a78", fog = "1d3e5c", density = 0.00022, cover = 0.18, lit = "2f4a6c", dark = "16263f", flakes = 0.0, stars = 1.0, aurora = 1.0, glow = 0.4, bounce = "24405a"},
-	storm = {exp = 0.95, elev = 32.0, az = 30.0, sun = "cfdcec", energy = 0.55, ambient = "8ea3bc", amb = 0.85, top = "5f7186", mid = "8798a9", low = "b3bfca", fog = "a9b7c4", density = 0.0030, cover = 0.95, lit = "a3b0bd", dark = "6a7887", flakes = 1.6, glow = 0.05, pano = "overcast", real = 22.5, gain = [1.5, 1.55, 1.6], bounce = "98a2ac"},
+	storm = {exp = 0.95, elev = 32.0, az = 30.0, sun = "cfdcec", energy = 0.55, ambient = "8ea3bc", amb = 0.85, top = "5f7186", mid = "8798a9", low = "b3bfca", fog = "b3bfca", haze_top = 0.42, density = 0.0030, cover = 0.95, lit = "a3b0bd", dark = "6a7887", flakes = 1.6, glow = 0.05, pano = "overcast", real = 22.5, gain = [1.5, 1.55, 1.6], bounce = "98a2ac"},
 }
 
 
@@ -34,6 +34,7 @@ static func apply(root: Node3D, mood: String) -> Dictionary:
 	if d.has("pano"):                                        # a real sky, turned so that its sun meets ours
 		var m: ShaderMaterial = sky.sky_material
 		m.set_shader_parameter("pano", load("res://assets/skies/%s.webp" % d.pano)); m.set_shader_parameter("photo", 1.0)
+		m.set_shader_parameter("haze_top", d.get("haze_top", 0.085))
 		m.set_shader_parameter("gain", Vector3(d.gain[0], d.gain[1], d.gain[2])); m.set_shader_parameter("sun_az", deg_to_rad(d.az))
 		m.set_shader_parameter("warp", log(d.real / 90.0) / log(d.elev / 90.0))
 	sky.radiance_size = Sky.RADIANCE_SIZE_128

@@ -2,7 +2,7 @@ class_name SkierView extends Node3D
 ## The visible skier. Every pose is computed from the simulation, so nothing needs an animation file.
 
 const REST_ARM := Vector3(0.7071, -0.7071, 0.0)
-const PAL_FIXED := {3: "3a3f49", 4: "1c1e23", 6: "101018", 7: "d9a184", 9: "4a2b1a", 10: "1b1c20", 11: "aab0b8"}
+const PAL_FIXED := {3: "23262d", 4: "1c1e23", 6: "101018", 7: "d9a184", 9: "4a2b1a", 10: "1b1c20", 11: "aab0b8"}
 const REGIONS := 12
 
 # Bone lengths and joint offsets, read from the model.
