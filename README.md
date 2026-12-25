@@ -73,7 +73,11 @@ Skis change how you ski. Outfits change how you look. The skier updates as you b
 
 ## Play
 
-Run `build\game\BluebirdDescent.exe`. Keep the `.pck` file beside it. Nothing needs installing. The built game is not stored in git; to make it, see below.
+- **Windows:** run `build\game\BluebirdDescent.exe`. Keep the `.pck` file beside it.
+- **Mac:** open `build/macos/Bluebird Descent.app`.
+- **iPhone and iPad:** put it on your own device with Xcode, see [Build](#build).
+
+Nothing needs installing on a computer. The built game is not stored in git; to make it, see below.
 
 | | Keyboard | Gamepad |
 |---|---|---|
@@ -86,23 +90,39 @@ Run `build\game\BluebirdDescent.exe`. Keep the `.pck` file beside it. Nothing ne
 | Camera, look back | C, B | Right stick click, D-pad down |
 | Restart, pause | R, Esc | Back, Start |
 
-Every key can be changed in Settings. Saves live in `%APPDATA%\BluebirdDescent`.
+Every key can be changed in Settings. On a Mac, use E for Flow: Ctrl with an arrow key switches desktops.
+
+On a phone, the left thumb steers, pushes up to tuck and pulls down to brake. The right thumb has JUMP, FLOW and the four grabs. The buttons hide while you play with a gamepad.
+
+Saves live in `%APPDATA%\BluebirdDescent` on Windows and `~/Library/Application Support/BluebirdDescent` on a Mac.
 
 ## Build
+
+On Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
+On a Mac, with Xcode for the iPhone builds:
+
+```bash
+tools/build.sh macos      # Apple and Intel chips
+tools/build.sh ios        # an Xcode project; set TEAM=<your Apple team ID> to also build a signed app
+tools/build.sh ios-sim    # iPhone and iPad simulator
+```
+
+The simulator draws this game without the graphics chip, so expect many seconds per frame there. Judge speed and looks on a real device.
+
 The first build downloads Godot 4.8 into `.tools` and checks it against the published SHA-512 sums. The game ships Godot's own unmodified runtime with the data file next to it, because some antivirus tools hold back a newly created unsigned program.
 
 ## Test
 
-`tests/run.sh` (Git Bash) skis every event through real key events, walks the story opening and menus, and checks the rules, saves, avalanche balance and 144 generated mountains. Add `GAME=build/game/BluebirdDescent.exe` to test the built game. After changing physics or courses, refresh the medal times with `tools/gd.sh 60 --headless -s tests/par.gd -- --write`.
+`tests/run.sh` (Git Bash on Windows, Terminal on a Mac) skis every event through real key events and one with touches, walks the story opening and menus, and checks the rules, saves, avalanche balance and 144 generated mountains. Add `GAME=build/game/BluebirdDescent.exe` to test the built game. After changing physics or courses, refresh the medal times with `tools/gd.sh 60 --headless -s tests/par.gd -- --write`.
 
 ## Performance
 
-1920x1080, average frames per second on the two busiest courses (Notch Cup with four racers, Crown final): RTX 3050 Laptop, High: 205 and 214. Intel Iris Xe, Medium: 75 to 90 and 66 to 88; Low: 135 and 88. Results on the Intel chip vary by about 20% from run to run. The first launch on a new machine prepares the graphics and can take 10 to 25 seconds to load on Intel; later loads take 1 to 5 seconds. Low, Medium, High and Ultra presets are picked for the graphics chip on first launch, and 3D resolution drops briefly if the frame rate dips.
+1920x1080, average frames per second on the two busiest courses (Notch Cup with four racers, Crown final): RTX 3050 Laptop, High: 205 and 214. Intel Iris Xe, Medium: 75 to 90 and 66 to 88; Low: 135 and 88. Results on the Intel chip vary by about 20% from run to run. On an Apple M4 Max Mac, High: 182 on the Crown final. The first launch on a new machine prepares the graphics and can take 10 to 25 seconds to load on Intel; later loads take 1 to 5 seconds. Low, Medium, High and Ultra presets are picked for the graphics chip on first launch, and 3D resolution drops briefly if the frame rate dips.
 
 ## Documents
 
