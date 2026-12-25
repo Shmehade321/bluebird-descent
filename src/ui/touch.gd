@@ -27,7 +27,7 @@ func buttons() -> Array:
 	var out := [["jump", "JUMP", c, 115.0], ["flow", "FLOW", c + Vector2(-255, 0), 80.0]]
 	var names := ["MUTE", "SAFETY", "JAPAN", "TAIL"]
 	for i in 4: out.append(["grab_%d" % (i + 1), names[i], c - Vector2.from_angle(deg_to_rad(37 + 25 * i)) * 290.0, 60.0])
-	for i in 3: out.append([["pause", "camera", "look_back"][i], ["PAUSE", "VIEW", "BACK"][i], Vector2(112 + 140 * i, 218), 58.0])
+	for i in 3: out.append([["pause", "camera", "look_back"][i], ["PAUSE", "VIEW", "BACK"][i], Vector2(112 + 140 * i, 232), 58.0])
 	return out
 
 
