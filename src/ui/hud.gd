@@ -87,7 +87,7 @@ func trick(e: Dictionary) -> void:
 ## Draws every letter a race can show while the loading screen is still up. The first use of a large letter costs a visible stutter.
 func warm() -> Control:
 	var box := Control.new(); var caps := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 +-,.:/%!'"
-	for a: Array in [[260, "head", "0123456789GO!FINISH", true], [74, "head", caps, true], [38, "bold", caps + "x", true], [42, "bold", caps, true], [72, "head", caps, false], [28, "semi", caps, false], [34, "semi", caps + caps.to_lower(), false], [104, "head", "0123456789", false], [26, "bold", "FLOW", false]]:
+	for a: Array in [[260, "head", "0123456789GO!FINISH", true], [74, "head", caps, true], [38, "bold", caps + "x", true], [42, "bold", caps, true], [72, "head", caps, false], [28, "semi", caps, false], [34, "semi", caps + caps.to_lower(), false], [104, "head", "0123456789", false], [26, "bold", caps, false], [28, "bold", caps, false], [44, "bold", caps + "ft", false], [50, "bold", "JUMP", false]]:
 		var l := Ui.label(a[2], a[0], Ui.SNOW, a[1]); box.add_child(l)
 		if a[3]: _shadow(l)
 	add_child(box); return box

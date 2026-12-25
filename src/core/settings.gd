@@ -143,7 +143,7 @@ func tick(dt: float) -> void:
 	var hz := DisplayServer.screen_get_refresh_rate()
 	var goal := 1.0 / clampf(hz if hz > 1.0 else 60.0, 30.0, 60.0)
 	if fps_cap > 0: goal = maxf(goal, 1.0 / fps_cap)
-	if dt > goal * 1.18: _slow += minf(dt, 0.05) if OS.get_name() in ["macOS", "iOS"] else dt; _good = 0.0      # one freeze is no reason to blur the picture
+	if dt > goal * 1.18: _slow += dt; _good = 0.0
 	else: _good += dt; _slow = maxf(0.0, _slow - dt * 0.6)
 	var s := res_scale
 	if _slow > 0.35: s -= 0.07; _slow = 0.0
