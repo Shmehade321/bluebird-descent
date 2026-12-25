@@ -41,6 +41,8 @@ common/auto_focus_strategy=1
 [physics]
 common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
+common/physics_jitter_fix.macos=2.0
+common/physics_jitter_fix.ios=2.0
 
 [rendering]
 
