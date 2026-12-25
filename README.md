@@ -1,8 +1,75 @@
 # Bluebird Descent
 
+![Bluebird Descent title screen](docs/images/title.jpg)
+
 A skiing game about one American winter. Wren Halloran has a season on the tour to save the family ski hill in Colorado.
 
-18 story events across six fictional resorts, seven disciplines (slalom, giant slalom, downhill, ski cross, slopestyle, freeride and an avalanche escape), tricks, rivals, ghosts, unlockable skis and outfits, and free ski on endless generated mountains.
+- **18 story events** at six fictional resorts, from Colorado to Alaska
+- **Seven disciplines:** slalom, giant slalom, downhill, ski cross, slopestyle, freeride and an avalanche escape
+- **Tricks, rivals and ghosts:** spins, flips, grabs and rails, three rivals in ski cross, and your best timed run to chase
+- **Six pairs of skis and six outfits** to earn
+- **Endless free ski** on generated mountains, with a new run every day
+- **Made for ordinary laptops:** four quality levels, and it averaged above 60 frames per second on the Intel Iris Xe laptop it was tested on
+
+[Play](#play) · [Screenshots](#screenshots) · [Build](#build) · [Product guide](docs/PRODUCT.md) · [Design](docs/DESIGN.md) · [Security](docs/SECURITY.md)
+
+## Screenshots
+
+All pictures are unedited captures from the game on the High setting, apart from being scaled down. The career shown in the menus is a sample.
+
+### Racing
+
+| Giant slalom, Colorado | Ski cross, Vermont |
+|---|---|
+| ![Giant slalom gate on a clear day](docs/images/giant-slalom.jpg) | ![Four racers side by side in ski cross](docs/images/ski-cross.jpg) |
+| **Night slalom, Michigan** | **Downhill at sunset, California** |
+| ![Slalom under floodlights in falling snow](docs/images/night-slalom.jpg) | ![Downhill at sunset](docs/images/downhill-sunset.jpg) |
+
+### Tricks, freeride and survival
+
+| Slopestyle flip, Utah | Freeride through the rings, Utah |
+|---|---|
+| ![Upside down over a slopestyle jump](docs/images/slopestyle-flip.jpg) | ![Jumping through a ring at golden hour](docs/images/freeride-ring.jpg) |
+| **Freeride under the aurora, Alaska** | **Avalanche escape, Alaska** |
+| ![In the air under green and purple aurora](docs/images/aurora.jpg) | ![Skiing through a storm with the slide behind](docs/images/avalanche.jpg) |
+
+### Season and story
+
+| Tour map | Story scenes |
+|---|---|
+| ![Map of the United States with the tour stops and events](docs/images/tour-map.jpg) | ![June Okafor speaking before an event](docs/images/story.jpg) |
+| **Event briefing with medal marks** | **Results** |
+| ![Briefing page](docs/images/briefing.jpg) | ![Gold medal results page](docs/images/results.jpg) |
+| **Free ski: any mountain, any discipline** | **Records** |
+| ![Free ski page](docs/images/free-ski.jpg) | ![Records page](docs/images/records.jpg) |
+
+### Customization
+
+Skis change how you ski. Outfits change how you look. The skier updates as you browse.
+
+| Skis, with their ratings | Patrol Pine |
+|---|---|
+| ![Locker with the ski list](docs/images/locker-skis.jpg) | ![Green outfit](docs/images/outfit-patrol-pine.jpg) |
+| **Night Session** | **Retro '84** |
+| ![Purple outfit](docs/images/outfit-night-session.jpg) | ![White, pink and blue outfit](docs/images/outfit-retro-84.jpg) |
+| **Mesa Dust** | **Tour Champion, won in the final** |
+| ![Orange outfit](docs/images/outfit-mesa-dust.jpg) | ![Blue and white outfit](docs/images/outfit-tour-champion.jpg) |
+
+### Settings
+
+| Graphics | Gameplay |
+|---|---|
+| ![Graphics settings](docs/images/settings-graphics.jpg) | ![Gameplay settings](docs/images/settings-gameplay.jpg) |
+| **Controls** | **Audio** |
+| ![Key bindings](docs/images/settings-controls.jpg) | ![Audio settings](docs/images/settings-audio.jpg) |
+
+### Cameras and pause
+
+| Event intro | Helmet camera |
+|---|---|
+| ![Intro fly-over with the event card](docs/images/intro.jpg) | ![View from the helmet](docs/images/camera-helmet.jpg) |
+| **Looking back at the rivals** | **Pause** |
+| ![Looking back up the hill](docs/images/camera-look-back.jpg) | ![Pause menu](docs/images/pause.jpg) |
 
 ## Play
 
@@ -37,4 +104,9 @@ The first build downloads Godot 4.8 into `.tools` and checks it against the publ
 
 1920x1080, average frames per second on the two busiest courses (Notch Cup with four racers, Crown final): RTX 3050 Laptop, High: 205 and 214. Intel Iris Xe, Medium: 75 to 90 and 66 to 88; Low: 135 and 88. Results on the Intel chip vary by about 20% from run to run. The first launch on a new machine prepares the graphics and can take 10 to 25 seconds to load on Intel; later loads take 1 to 5 seconds. Low, Medium, High and Ultra presets are picked for the graphics chip on first launch, and 3D resolution drops briefly if the frame rate dips.
 
-`docs/DESIGN.md` explains the design. Credits and licenses are in `THIRD_PARTY.md`.
+## Documents
+
+- [docs/PRODUCT.md](docs/PRODUCT.md): the season, disciplines, medals, gear and settings
+- [docs/DESIGN.md](docs/DESIGN.md): how the game is built, with diagrams
+- [docs/SECURITY.md](docs/SECURITY.md): what the game can touch, and how to report a problem
+- [THIRD_PARTY.md](THIRD_PARTY.md): credits and licenses
