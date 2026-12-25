@@ -9,6 +9,11 @@ uniform sampler2D rock_nor : hint_normal, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D range_nor : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D range_sun : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D tree_shade : filter_linear, repeat_disable;
+uniform vec4 tree_box = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float tree_dark = 0.0;
+uniform float tree_from = 60.0;
+uniform vec3 haze = vec3(0.8);
 uniform vec2 range_org = vec2(0.0);
 uniform float treeline = 300.0;
 uniform vec3 snow_tint = vec3(0.86, 0.885, 0.92);
@@ -48,6 +53,10 @@ void fragment() {
 		n = normalize(mix(n, vec3(h.x, sqrt(max(1.0 - dot(h, h), 0.02)), h.y), COLOR.g));
 		cav = mix(0.5, r.b, COLOR.g);
 		sunlit = mix(1.0, smoothstep(0.15, 0.85, texture(range_sun, ruv).r), COLOR.g);
+	}
+	if (dist > tree_from * 0.75) {
+		vec2 tuv = (vec2(wp.x, -wp.z) - tree_box.xy) / tree_box.zw;
+		sunlit *= 1.0 - texture(tree_shade, tuv).r * tree_dark * smoothstep(tree_from * 0.75, tree_from + 0.01, dist) * step(0.0, tuv.y) * step(tuv.y, 1.0);
 	}
 	float slope = n.y;
 	float groom = COLOR.r;
@@ -94,7 +103,8 @@ void fragment() {
 		}
 		rock = 1.0 - smoothstep(0.735 - 0.05 * COLOR.g, 0.785 + 0.03 * COLOR.g, hold);
 		vec3 rnw = normalize(n + (a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0)) * 0.55);
-		alb = mix(alb, r * rock_tint, rock);
+		r = mix(r, r * r * 1.5 * (0.55 + 0.9 * texture(noise_tex, vec2(uv.x * 0.0011, wp.y * 0.0130)).r), COLOR.g);   // beds and bands in the far cliffs
+		alb = mix(alb, r * rock_tint + 0.022, rock);
 		sn = normalize(mix(sn, rnw, rock));
 		rough = mix(rough, 0.92, rock);
 	}
@@ -120,7 +130,9 @@ void fragment() {
 	SPECULAR = mix(0.25, 0.5, ice * groom) * (1.0 - rock * 0.7);
 	AO = COLOR.a * mix(1.0, clamp(0.55 + cav * 0.9, 0.0, 1.0), COLOR.g) * (1.0 + min(height, 0.0) * 0.8);
 	AO_LIGHT_AFFECT = 0.15;
-	EMISSION = alb * lamp_color * COLOR.b * 0.85 + vec3(glint * sparkle * 1.6);
+	float gone = smoothstep(4200.0, 6900.0, dist) * COLOR.g;       // the edge of the world dissolves into the sky
+	ALBEDO *= 1.0 - gone;
+	EMISSION = haze * gone + alb * lamp_color * COLOR.b * 0.85 + vec3(glint * sparkle * 1.6);
 	NORMAL = normalize((VIEW_MATRIX * vec4(sn, 0.0)).xyz);
 }
 

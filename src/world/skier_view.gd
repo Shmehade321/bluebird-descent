@@ -110,7 +110,7 @@ func follow(sim: SkiSim, pos: Vector3, c: SkiSim.Controls, dt: float) -> void:
 	if sim.grab: _grab_kind = sim.grab
 	_swing = maxf(0.0, _swing - dt * 2.7)
 	var want := 0.34 + sim.load * 0.42 + absf(lean) * 0.12 + plow * 0.10 + (0.30 if sim.state == SkiSim.State.RAIL else 0.0)
-	if flying: want = 0.42 if absf(sim.flip) + absf(sim.spin) > 60.0 else 0.22
+	if flying: want = 0.42 if absf(sim.flip) + absf(sim.spin) > 60.0 else 0.46
 	if v < 1.0 and ground: want = 0.16
 	crouch = lerpf(crouch, want, k)
 	_bump_v += (-_bump * 130.0 - _bump_v * 15.0) * dt
@@ -181,6 +181,7 @@ func pose() -> void:
 	var hd := ch + tors * _off["head"]
 	_g[_id.head] = Transform3D(Basis(Vector3.FORWARD, a * 0.22) * Basis(Vector3.UP, -lean * 0.28) * Basis(Vector3.RIGHT, -0.10 - tuck * 0.16), hd)
 
+	var lead_arm := sin(_t * 2.6 + 0.8)                              # arms balance against each other in the air
 	for i in 2:
 		var sg := -1.0 if i == 0 else 1.0
 		var n := "l" if i == 0 else "r"
@@ -204,7 +205,7 @@ func pose() -> void:
 		var tight := ch + tors * Vector3(sg * 0.07, 0.06, -0.41)
 		var hand := free.lerp(tight, tuck)
 		if _swing > 0.0 and _swing_side == sg: hand += Vector3(0, 0.02, -0.20) * sin(_swing * PI) * (1.0 - tuck)
-		hand += Vector3(sg * 0.20, 0.16, 0.10) * air * (1.0 - grab)
+		hand += Vector3(sg * 0.05, 0.05 + 0.10 * lead_arm * sg, -0.02 - 0.10 * lead_arm * sg) * air * (1.0 - grab)
 		var grabbing := grab > 0.02 and i == (1 if _grab_kind in [2, 4] else 0)
 		if grabbing:
 			var tip: Vector3 = [Vector3(sg * -0.02, 0.05, -0.28), Vector3(sg * 0.06, 0.05, 0.02), Vector3(sg * -0.02, 0.05, -0.55), Vector3(sg * 0.02, 0.05, 0.60)][_grab_kind - 1]

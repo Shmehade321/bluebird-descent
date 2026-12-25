@@ -14,6 +14,9 @@ void fragment() {
 	float tail = smoothstep(0.42, 0.42 + w, a);
 	vec3 g = mix(tint_b, tint, clamp(chev + tail, 0.0, 1.0));
 	g = mix(g, vec3(0.02), smoothstep(-w, w, 0.011 - abs(p.x)) * step(-0.62, p.z) * step(p.z, -0.32));
+	float foot = smoothstep(-0.40 - w, -0.40 + w, a) * smoothstep(0.30 + w, 0.30 - w, a);
+	g = mix(g * 0.82, vec3(0.018, 0.02, 0.025), foot);
+	if (top < 0.5 && c.b > 0.7) c = vec3(0.035, 0.037, 0.042);      // sidewalls
 	c = mix(c, g, top);
 	ALBEDO = c; ROUGHNESS = mix(0.45, 0.22, top); SPECULAR = 0.5; EMISSION = c * lamp;
 	if (!FRONT_FACING) NORMAL = -NORMAL;

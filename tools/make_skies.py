@@ -30,6 +30,9 @@ for mood, (name, target) in MOODS.items():
     a = np.roll(a, w // 2 - sx, 1); lum = np.roll(lum, w // 2 - sx, 1); a *= target / np.median(lum[:int(h * .95)])
     a = np.minimum(a, 30.0)
     band = a[int(h * .93):int(h * .985)].reshape(-1, w, 3); ahead = band[:, w * 3 // 10:w * 7 // 10].mean((0, 1)); top = a[:h // 4].mean((0, 1))
+    if mood == "overcast": a = (a + np.roll(a, 1, 1) + np.roll(a, 1, 0) + np.roll(a, (1, 1), (0, 1))) / 4
     e = a / (1 + a); e = np.clip(e * 255 + np.random.default_rng(1).uniform(-.5, .5, e.shape[:2])[..., None], 0, 255).astype("u1")
-    f = OUT / f"{mood}.webp"; Image.fromarray(e).save(f, quality=97 if mood == "overcast" else 93, method=6)
+    f = OUT / f"{mood}.webp"
+    if mood == "overcast": Image.fromarray(e[::2, ::2]).save(f, lossless=True, method=6)      # soft greys show every compression block
+    else: Image.fromarray(e).save(f, quality=93, method=6)
     print(mood, a.shape, "sun elevation %.1f" % elev, "horizon", ahead.round(2), "top", top.round(2), f.stat().st_size >> 10, "KB", flush=True)

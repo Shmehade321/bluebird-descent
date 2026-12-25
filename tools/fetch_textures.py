@@ -4,7 +4,7 @@ OUT = pathlib.Path(__file__).parent.parent / "assets/textures"
 def get(u):
     # curl ships with Windows and validates TLS against the Windows certificate store.
     return subprocess.run(["curl", "-sSfL", "--retry", "3", u], check=True, stdout=subprocess.PIPE).stdout
-for asset, kinds in {"snow_02": ["nor_gl"], "rock_face_03": ["Diffuse", "nor_gl"]}.items():
+for asset, kinds in {"snow_02": ["nor_gl"], "snow_field_aerial": ["nor_gl"], "terlenka": ["nor_gl"], "rock_face_03": ["Diffuse", "nor_gl"], "cliff_side": ["Diffuse", "nor_gl"], "weathered_plank_siding": ["Diffuse", "nor_gl"], "rustic_stone_wall": ["Diffuse", "nor_gl"]}.items():
     info = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))
     for k in kinds:
         f = info[k]["1k"]["jpg"]

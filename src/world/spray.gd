@@ -14,8 +14,8 @@ static func make(count: int, tint: Color) -> Spray:
 	p.gravity = Vector3(0, -6.5, 0); p.damping_min = 0.8; p.damping_max = 2.4; p.spread = 17.0; p.particle_flag_align_y = true
 	var sc := CurveTexture.new(); var c := Curve.new(); c.max_value = 3.0
 	c.add_point(Vector2(0, 0.5)); c.add_point(Vector2(1, 2.7)); sc.curve = c
-	p.scale_min = 0.05; p.scale_max = 0.24; p.scale_curve = sc
-	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.75)); g.set_color(1, Color(1, 1, 1, 0.0))
+	p.scale_min = 0.05; p.scale_max = 0.30; p.scale_curve = sc
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.9)); g.set_color(1, Color(1, 1, 1, 0.0))
 	var gt := GradientTexture1D.new(); gt.gradient = g; p.color_ramp = gt
 	s.process_material = p
 	var q := QuadMesh.new(); q.size = Vector2.ONE
@@ -29,7 +29,7 @@ func drive(sim: SkiSim, pos: Vector3, burst: float) -> void:
 	var v := sim.speed()
 	var power := 0.0
 	if sim.on_snow() and v > 2.0:
-		power = clampf(sim.skid * v * 0.055 + absf(sim.lean) * v * 0.020 + v * 0.0035, 0.0, 1.0)
+		power = clampf(sim.skid * v * 0.055 + absf(sim.lean) * v * 0.034 + v * 0.0045, 0.0, 1.0)
 		if sim.course.off_piste(pos.x, -pos.z) > 1.0 or sim.course.spec.get("snow") == "powder": power = clampf(power * 1.5 + v * 0.013, 0.0, 1.0)
 	if sim.state == SkiSim.State.CRASH: power = clampf(v * 0.12, 0.0, 1.0)
 	power = maxf(power, burst)

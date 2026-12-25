@@ -33,7 +33,7 @@ func build(p_course: Course, p_mood: Dictionary) -> void:
 		rock_tex = load("res://assets/textures/cliff_side_diffuse.jpg"), rock_nor = load("res://assets/textures/cliff_side_nor_gl.jpg"),
 		range_nor = load("res://assets/ranges/%s_n.png" % course.spec.resort), range_sun = _range_shadow(), range_org = _org, treeline = TREELINE[course.spec.resort] - _org_y,
 		noise_tex = Models.noise(), ice = 1.0 if course.spec.get("snow") == "ice" else 0.0, worn = 0.25 if course.spec.get("snow") == "powder" else 1.0,
-		rock_tint = tint, warmth = 0.75 if utah else 0.12, sparkle = 0.35 if night else 1.0})
+		haze = Color(mood.low).srgb_to_linear(), rock_tint = tint, warmth = 0.42 if utah else 0.12, sparkle = 0.35 if night else 1.0})
 	Models.tree().set_shader_parameter("snow", {"overcast": 0.95, "storm": 1.0}.get(course.spec.sky, 0.78))
 	RenderingServer.global_shader_parameter_set("tree_snow", {"overcast": 0.95, "storm": 1.0, "golden": 0.68, "bluebird": 0.82}.get(course.spec.sky, 0.80))
 	Models.prop().set_shader_parameter("glow", 1.5 if night or course.spec.sky in ["aurora", "sunset"] else 0.55)
@@ -41,6 +41,7 @@ func build(p_course: Course, p_mood: Dictionary) -> void:
 	_kickers()
 	_far()
 	_forest()
+	_tree_shade()
 	_gates()
 	_furniture()
 
@@ -106,6 +107,8 @@ func _chunk_arrays(at: Vector2i) -> Array:
 			nor.append(Vector3((l - rr) / 4.0, 1.0, (d - u) / 4.0).normalized())
 			var off := absf(x - course.center[r]) - course.half_w[r]
 			var groom := (1.0 - smoothstep(-1.0, 1.5, off)) if course.spec.get("snow") != "powder" else 0.0
+			for kk in course.kickers:                                  # built snow around the jumps, never bare rock
+				if absf(s - kk.s) < kk.len + 26.0 and absf(x - kk.wx) < kk.w * 0.5 + 9.0: groom = maxf(groom, 0.56)
 			uv.append(Vector2(x - course.center[r], s))
 			var hollow := clampf(((l + rr + u + d) * 0.25 - y) * 0.7, 0.0, 0.35)
 			col.append(Color(groom, 0.0, _lamp_at(Vector3(x, y, -s)), 1.0 - hollow))
@@ -291,6 +294,33 @@ func _far() -> void:
 
 # ---------------------------------------------------------------- forest
 
+var _casts := PackedVector3Array()                                # x, s and height of every tree
+
+## Paints the shadow of every tree into one map of the slopes, for trees too far away for real shadows (and for the Low preset).
+func _tree_shade() -> void:
+	var half := 330; var s0 := -90; var w := half * 2; var h := int(course.length) + 420
+	var px := PackedByteArray(); px.resize(w * h)
+	var az := deg_to_rad(mood.az); var rise := tan(deg_to_rad(mood.elev))
+	var dir := Vector2(sin(az), -cos(az))                           # (x, s) away from the sun
+	for t in _casts:
+		var up := (macro(t.x + dir.x * 8.0, t.y + dir.y * 8.0) - macro(t.x, t.y)) / 8.0
+		var long := minf(t.z / maxf(rise + up, 0.12), 45.0); var wide := t.z * 0.17
+		for k in int(long) + 1:
+			var r := wide * (1.0 - k / (long + 1.0)) + 0.35
+			var cx := t.x + dir.x * k + half; var cs := t.y + dir.y * k - s0
+			for j in range(-ceili(r), ceili(r) + 1):
+				var x := int(cx - dir.y * j); var y := int(cs + dir.x * j)
+				if x < 1 or y < 1 or x >= w - 1 or y >= h - 1: continue
+				var v := int(235.0 * clampf(r + 0.6 - absf(j), 0.0, 1.0)); var i := y * w + x
+				if v > px[i]: px[i] = v
+	snow_mat.set_shader_parameter("tree_shade", ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_R8, px)))
+	snow_mat.set_shader_parameter("tree_box", Vector4(-half, s0, w, h))
+	snow_mat.set_shader_parameter("tree_dark", {"overcast": 0.40, "storm": 0.25, "night": 0.45}.get(course.spec.sky, 0.88))
+	var q := Settings.q()
+	snow_mat.set_shader_parameter("tree_from", minf(q.shadow_dist, 62.0 * Settings.tree_range) * 0.95)
+	_casts.clear()
+
+
 func _forest() -> void:
 	var cells := {}
 	for i in course.o_pos.size():
@@ -308,8 +338,9 @@ func _forest() -> void:
 		var xf: Array[Transform3D] = []
 		for i in ids:
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * course.o_scale[i])
-			if kind < Course.Kind.ROCK_A: b = Basis(Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(), 0.05) * b
+			if kind < Course.Kind.ROCK_A: b = Basis(Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(), 0.02) * b
 			xf.append(Transform3D(b, course.o_pos[i] - org - Vector3(0, 0.12, 0)))
+			if kind < Course.Kind.ASPEN: _casts.append(Vector3(course.o_pos[i].x, -course.o_pos[i].z, 9.0 * course.o_scale[i]))
 		if kind >= Course.Kind.ROCK_A: _tree_layer(TREE_NAMES[kind], org, xf, 0.0, 420.0, _rock_mat(), true)
 		elif kind == Course.Kind.ASPEN:
 			_tree_layer("aspen_0", org, xf, 0.0, 95.0, Models.tree(), true); _tree_layer("aspen_1", org, xf, 95.0, 900.0, Models.tree(), false)
@@ -337,6 +368,7 @@ func _forest() -> void:
 					if absf(macro(x + 3.0, s) - y) > 3.2 or y > TREELINE[course.spec.resort] - _org_y + 120.0: continue
 					var t := Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.35)), Vector3(x, y - 0.5, -s) - org)
 					xf.append(t)
+					if absf(x) < 320.0: _casts.append(Vector3(x, s, 9.0 * t.basis.y.length()))
 				if xf.size(): _tree_layer("spruce_a_1" if (block + belt) % 2 else "spruce_b_1", org, xf, 0.0, 0.0, Models.far_tree(), false)
 
 
@@ -382,7 +414,7 @@ func _building() -> ShaderMaterial:
 	var t := "res://assets/textures/"
 	return Models.shared("building%d" % int(lamps.size() > 0), "building", {plank = load(t + "weathered_plank_siding_diffuse.jpg"), plank_n = load(t + "weathered_plank_siding_nor_gl.jpg"),
 		stone = load(t + "rustic_stone_wall_diffuse.jpg"), stone_n = load(t + "rustic_stone_wall_nor_gl.jpg"), snow_n = load(t + "snow_02_nor_gl.jpg"),
-		lit = 1.5 if lamps.size() else {"golden": 0.7, "storm": 0.6, "overcast": 0.35}.get(course.spec.sky, 0.08)})
+		lit = 1.5 if lamps.size() else {"golden": 0.7, "storm": 0.6, "overcast": 0.35}.get(course.spec.sky, 0.32)})
 
 
 func _gates() -> void:
@@ -434,7 +466,9 @@ func _furniture() -> void:
 	if not wild:
 		_place("start_hut", c0, -3.5)
 		_place("groomer", c0 + 19.0, -16.0, 0.6)
-	_place("finish_arch", c1, L)
+	var arch := _place("finish_arch", c1, L)
+	for sg: float in [1.0, -1.0]:
+		var t := _sign("FINISH", 190, Color.WHITE); t.position = Vector3(0, 7.2, sg * 0.56); t.rotation.y = 0.0 if sg > 0.0 else PI; arch.add_child(t)
 	if wild: _place("cabin", c1 + 34.0, L + 60.0, -0.5); return
 
 	# Crowd, banners and nets around the finish.
@@ -447,7 +481,7 @@ func _furniture() -> void:
 			fans.append(Transform3D(Basis(Vector3.UP, -sg * PI * 0.5 + r.randf_range(-0.5, 0.5)).scaled(Vector3.ONE * r.randf_range(0.92, 1.08)), course.point(x, s)))
 			var c := Color.from_hsv(r.randf(), r.randf_range(0.45, 0.85), r.randf_range(0.5, 0.95)); c.a = r.randf()
 			cols.append(c)
-		for i in 15: _banner(c1 + sg * (w1 + 1.4), L - 20.0 + i * 6.3, PI * 0.5, i)
+		for i in 15: _banner(c1 + sg * (w1 + 1.4), L - 20.0 + i * 6.0, sg, i)
 	for k in 3:
 		var some: Array[Transform3D] = []; var tint := PackedColorArray()
 		for i in range(k, fans.size(), 3): some.append(fans[i]); tint.append(cols[i])
@@ -455,10 +489,10 @@ func _furniture() -> void:
 		crowd.visibility_range_end = 380.0
 		add_child(crowd)
 	var props: String = Catalog.RESORTS[course.spec.resort].props
-	_place("lodge", c1 + 4.0, L + 118.0, 0.0, 1.25, 0.6)
+	_place("lodge", c1 + 4.0, L + 118.0, 0.0, 1.25, 1.1)
 	for i in 5:
 		var sg := -1.0 if i % 2 else 1.0
-		_place("barn" if props == "village" and i == 1 else "cabin", c1 + sg * (w1 + 27.0 + i * 5.0), L + 22.0 + i * 22.0, sg * 1.2 + i * 0.3, 1.1, 0.5)
+		_place("barn" if props == "village" and i == 1 else "cabin", c1 + sg * (w1 + 27.0 + i * 5.0), L + 22.0 + i * 22.0, sg * 1.2 + i * 0.3, 1.1, 0.9)
 	if course.type in ["downhill", "gs", "skicross"]:
 		var xf: Array[Transform3D] = []
 		var s := 40.0
@@ -486,8 +520,20 @@ func _furniture() -> void:
 	_lift()
 
 
-func _banner(x: float, s: float, yaw: float, i: int) -> void:
-	var n := _place("banner", x, s, yaw)
+func _sign(text: String, size: int, color: Color) -> Label3D:
+	var t := Label3D.new()
+	t.text = text; t.font = load("res://assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf"); t.font_size = size; t.pixel_size = 0.01; t.outline_size = 0
+	t.modulate = color; t.shaded = true; t.double_sided = false; t.alpha_cut = Label3D.ALPHA_CUT_DISCARD; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	t.visibility_range_end = 260.0
+	return t
+
+
+func _banner(x: float, s: float, sg: float, i: int) -> void:
+	var n := _place("banner", x, s)
+	var along := (course.point(x, s + 3.0) - course.point(x, s - 3.0)) / 6.0        # leans with the hill, so the fence has no gaps
+	n.basis = Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized())
+	var t := _sign(["BLUEBIRD", "AMERICAN WINTER TOUR", "HALLORAN SKI CO", "SKI PATROL"][i % 4], 58, Color("14213d") if i % 4 == 2 else Color.WHITE)
+	t.transform = Transform3D(Basis(-along * sg, Vector3.UP, Vector3(-sg, 0, 0)), n.position + Vector3(-sg * 0.075, 0.65, 0)); add_child(t)
 	var c: Color = [Color("0f3c86"), Color("d8342f"), Color("f2b035"), Color("1f6b4f")][i % 4]
 	n.material_override = Models.shared("banner%d" % (i % 4), "prop", {tint = c, use_tint = true, lamp = Vector3.ONE * (0.35 if lamps.size() else 0.0)})
 	n.visibility_range_end = 300.0

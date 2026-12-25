@@ -49,7 +49,7 @@ func wipe() -> void:
 
 
 func cut() -> void:
-	if _live.mesh: _keep()
+	if _live.mesh: _live.mesh = _build(0, true); _keep()
 	_tail.mesh = null
 	_pts.clear(); _dir.clear(); _up.clear(); _wid.clear(); _from.clear(); _live.mesh = null; _s = 0.0
 
@@ -71,11 +71,12 @@ func _keep() -> void:
 	if _done.size() > KEEP: _done.pop_front().queue_free()
 
 
-func _build(first: int) -> ArrayMesh:
+func _build(first: int, ends := false) -> ArrayMesh:
 	var v := PackedVector3Array(); var u := PackedVector2Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var t := PackedFloat32Array()
 	for i in range(first, _pts.size()):
 		var h := _wid[i] + 0.075; var w := _dir[i] * h
 		var col := Color(_wid[i] * 5.0, 0, lamp.call(_pts[i]) if lamp.is_valid() else 0.0, clampf(_from[i] * 0.8, 0.0, 1.0))
+		if ends: col.a *= clampf((_from[-1] - _from[i]) * 0.5, 0.0, 1.0)
 		for sg: float in [-1.0, 1.0]:
 			v.append(_pts[i] + w * sg); u.append(Vector2(h * sg, _from[i])); n.append(_up[i]); c.append(col)
 			t.append_array([_dir[i].x, _dir[i].y, _dir[i].z, 1.0])
