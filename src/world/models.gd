@@ -31,11 +31,16 @@ static func _load(name: String) -> void:
 	for i in n: col[i] = Color8(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3])
 	a[Mesh.ARRAY_COLOR] = col
 	a[Mesh.ARRAY_INDEX] = f.get_buffer(int(head.indices) * 4).to_int32_array()
+	if head.get("uv", false): a[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array()
 	if head.skinned:
 		a[Mesh.ARRAY_BONES] = f.get_buffer(n * 16).to_int32_array()
 		a[Mesh.ARRAY_WEIGHTS] = f.get_buffer(n * 16).to_float32_array()
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if n > 6000:                                              # detailed models get lighter versions for the distance
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(60.0, 25.0, [])
+		m = im.get_mesh()
+	else: m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	_mesh[name] = m; _meta[name] = head.meta
 
 
@@ -64,6 +69,8 @@ static func shared(key: String, shader: String, params := {}) -> ShaderMaterial:
 
 static func prop() -> ShaderMaterial: return shared("prop", "prop")
 static func tree() -> ShaderMaterial: return shared("tree", "tree")
+static func fir(name: String) -> ShaderMaterial: return shared("fir_" + name, "fir", {map = load("res://assets/trees/%s.webp" % name), nor = load("res://assets/trees/%s_n.webp" % name)})
+static func far_tree() -> ShaderMaterial: return shared("far_tree", "fir_far", {map = load("res://assets/trees/far.webp"), nor = load("res://assets/trees/far_n.webp")})
 
 
 static func node(name: String, mat: Material = null) -> MeshInstance3D:

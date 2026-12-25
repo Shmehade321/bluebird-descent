@@ -5,8 +5,6 @@ Vertex colour alpha means: props = glow, trees = sway, skier = palette region in
 """
 import json, pathlib, struct
 import numpy as np
-from skimage import measure
-import fast_simplification
 
 OUT = pathlib.Path(__file__).parent.parent / "assets/models"
 rng = np.random.default_rng(7)
@@ -51,16 +49,17 @@ class Mesh:
         write(name, p, n, c, f, **extra)
 
 
-def write(name, p, n, c, f, bones=None, weights=None, meta=None):
+def write(name, p, n, c, f, bones=None, weights=None, meta=None, uv=None):
     fn = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
     flip = np.einsum("ij,ij->i", fn, n[f].mean(1)) > 0          # Godot front faces wind clockwise
     f = f.copy(); f[flip] = f[flip][:, [0, 2, 1]]
-    head = dict(verts=len(p), indices=f.size, skinned=bones is not None, meta=meta or {})
+    head = dict(verts=len(p), indices=f.size, skinned=bones is not None, uv=uv is not None, meta=meta or {})
     j = json.dumps(head).encode()
     with open(OUT / f"{name}.bbm", "wb") as o:
         o.write(struct.pack("<I", len(j))); o.write(j)
         o.write(p.astype("<f4").tobytes()); o.write(n.astype("<f4").tobytes())
         o.write((np.clip(c, 0, 1) * 255).round().astype("u1").tobytes()); o.write(f.astype("<i4").tobytes())
+        if uv is not None: o.write(uv.astype("<f4").tobytes())
         if bones is not None: o.write(bones.astype("<i4").tobytes()); o.write(weights.astype("<f4").tobytes())
     print(f"{name:14s} {len(p):6d} verts {len(f):6d} tris")
 
@@ -82,91 +81,7 @@ def icosphere(sub):
     return np.array(p), np.array(f)
 
 
-# ------------------------------------------------------------------ skier
-BONES = [("hips", -1, V(0, .95, 0)), ("spine", 0, V(0, 1.08, 0)), ("chest", 1, V(0, 1.27, 0)), ("head", 2, V(0, 1.52, 0)),
-         ("arm_l", 2, V(-.185, 1.42, 0)), ("fore_l", 4, V(-.375, 1.23, 0)), ("hand_l", 5, V(-.55, 1.05, 0)),
-         ("arm_r", 2, V(.185, 1.42, 0)), ("fore_r", 7, V(.375, 1.23, 0)), ("hand_r", 8, V(.55, 1.05, 0)),
-         ("thigh_l", 0, V(-.10, .92, 0)), ("shin_l", 10, V(-.12, .50, 0)), ("foot_l", 11, V(-.13, .10, 0)),
-         ("thigh_r", 0, V(.10, .92, 0)), ("shin_r", 13, V(.12, .50, 0)), ("foot_r", 14, V(.13, .10, 0))]
-BI = {b[0]: i for i, b in enumerate(BONES)}
-JACKET, ACCENT, PANTS, BOOT, GLOVE, HELMET, LENS, SKIN, BUFF, HAIR = range(10)
-
-def cone(p, a, b, ra, rb):
-    a, b = V(*a), V(*b); ab = b - a
-    t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1)
-    return np.linalg.norm(p - a - t[..., None] * ab, axis=-1) - (ra + (rb - ra) * t)
-def ell(p, c, r):
-    r = V(*r); q = (p - V(*c)) / r; k = np.linalg.norm(q, axis=-1)
-    return (k - 1) * r.min() * np.where(k > 1, 1.0, 1.0)
-def rbox(p, c, h, r):
-    q = np.abs(p - V(*c)) - (V(*h) - r)
-    return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - r
-
-def skier_parts(p):
-    """Returns (distance, bone, region) for each primitive."""
-    o = []
-    def add(d, b, reg): o.append((d, BI[b], reg))
-    puff = .0055 * np.abs(np.sin((p[..., 1]) * 2 * np.pi / .17))
-    add(cone(p, (0, .93, .005), (0, 1.10, 0), .148, .143) - puff, "hips", JACKET)
-    add(cone(p, (0, 1.10, 0), (0, 1.26, 0), .138, .152) - puff, "spine", JACKET)
-    add(cone(p, (-.075, 1.33, 0), (.075, 1.33, 0), .142, .142) - puff, "chest", JACKET)
-    add(cone(p, (-.13, 1.405, 0), (.13, 1.405, 0), .078, .078), "chest", ACCENT)
-    add(cone(p, (0, 1.44, 0), (0, 1.50, -.005), .082, .076), "chest", ACCENT)
-    add(rbox(p, (0, 1.27, .15), (.105, .17, .055), .045), "chest", BOOT)
-    add(cone(p, (0, 1.47, -.005), (0, 1.55, -.02), .070, .080), "head", BUFF)
-    add(ell(p, (0, 1.590, -.028), (.078, .095, .092)), "head", SKIN)
-    add(ell(p, (0, 1.555, -.045), (.074, .062, .085)), "head", BUFF)
-    helm = np.maximum(ell(p, (0, 1.655, .006), (.121, .122, .142)), -(p[..., 1] - 1.60 - .25 * np.maximum(p[..., 2] - .0, -.02)))
-    add(helm, "head", HELMET)
-    add(rbox(p, (0, 1.690, -.128), (.080, .011, .030), .010), "head", HELMET)
-    add(rbox(p, (0, 1.632, -.096), (.086, .044, .036), .030), "head", BOOT)
-    add(ell(p, (0, 1.632, -.098), (.080, .036, .050)), "head", LENS)
-    for a, b, ra, rb in [((0, 1.56, .10), (0, 1.47, .165), .030, .034), ((0, 1.47, .165), (0, 1.33, .215), .034, .010)]:
-        add(cone(p, a, b, ra, rb), "head", HAIR)
-    for sx, s in ((-1, "l"), (1, "r")):
-        fold = .004 * np.sin(p[..., 0] * 2 * np.pi / .055)
-        add(cone(p, (sx * .175, 1.415, 0), (sx * .375, 1.23, 0), .072, .060) - fold, "arm_" + s, JACKET)
-        add(cone(p, (sx * .375, 1.23, 0), (sx * .525, 1.075, 0), .060, .050) - fold, "fore_" + s, JACKET)
-        add(cone(p, (sx * .515, 1.085, 0), (sx * .555, 1.045, 0), .055, .050), "hand_" + s, ACCENT)
-        add(ell(p, (sx * .595, 1.005, -.006), (.050, .054, .046)), "hand_" + s, GLOVE)
-        fl = .004 * np.sin(p[..., 1] * 2 * np.pi / .075)
-        add(cone(p, (sx * .088, .90, .005), (sx * .118, .50, -.004), .104, .076) - fl, "thigh_" + s, PANTS)
-        add(cone(p, (sx * .118, .50, -.004), (sx * .13, .235, .01), .076, .088) - fl, "shin_" + s, PANTS)
-        add(cone(p, (sx * .13, .27, .012), (sx * .13, .10, 0), .064, .062), "shin_" + s, BOOT)
-        add(rbox(p, (sx * .13, .062, -.045), (.052, .060, .150), .035), "foot_" + s, BOOT)
-        add(rbox(p, (sx * .13, .150, -.045), (.057, .010, .052), .008), "foot_" + s, ACCENT)
-    return o
-
-def smin(ds, k):
-    m = ds[0]
-    for d in ds[1:]:
-        h = np.maximum(k - np.abs(m - d), 0) / k; m = np.minimum(m, d) - h * h * k * .25
-    return m
-def skier_sdf(p):
-    parts = skier_parts(p)
-    soft = [d for d, b, r in parts if r in (JACKET, PANTS)]
-    hard = [d for d, b, r in parts if r not in (JACKET, PANTS)]
-    return smin([smin(soft, .035)] + hard, .008)
-
-def make_skier(name, tris):
-    lo, hi, st = V(-.72, -.02, -.24), V(.72, 1.82, .27), .0105
-    ax = [np.arange(lo[i], hi[i], st) for i in range(3)]
-    g = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
-    vol = np.concatenate([skier_sdf(g[i:i + 16]) for i in range(0, len(g), 16)])
-    v, f, _, _ = measure.marching_cubes(vol, 0, spacing=(st,) * 3); v = v + lo
-    v, f = fast_simplification.simplify(v.astype("f4"), f.astype("i4"), target_count=tris, agg=4)
-    v = v.astype(float); e = .004
-    n = unit(np.stack([skier_sdf(v + e * np.eye(3)[i]) - skier_sdf(v - e * np.eye(3)[i]) for i in range(3)], 1))
-    parts = skier_parts(v); D = np.stack([d for d, _, _ in parts], 1)
-    reg = np.array([r for _, _, r in parts])[D.argmin(1)]
-    W = np.zeros((len(v), len(BONES)))
-    for i, (_, b, _) in enumerate(parts): W[:, b] = np.maximum(W[:, b], np.exp(-(D[:, i] - D.min(1)) / .016))
-    W[W < .02] = 0
-    order = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, order, 1); w /= w.sum(1, keepdims=True)
-    ao = np.clip(.62 + .38 * np.clip(skier_sdf(v + n * .06) / .06, 0, 1), 0, 1)
-    c = np.stack([ao, ao, ao, reg / 255.0], 1)
-    write(name, v, n, c, f, order, w, meta={"bones": [[b, p, list(map(float, q))] for b, p, q in BONES]})
-
+# ------------------------------------------------------------------ skis and poles (the skier is in make_skier.py)
 def make_ski():
     m = Mesh(); L = 1.76; N = 28
     z = np.linspace(.80, -.96, N)                                   # tail to tip, -Z is forward
@@ -351,10 +266,7 @@ def make_props():
     m.save("barn")
 
 if __name__ == "__main__":
-    make_skier("skier", 11000); make_ski(); make_pole()
-    make_conifer("spruce_0", 13, 2.5, 13, 9, 1); make_conifer("fir_0", 9.5, 2.7, 10, 10, 2); make_conifer("sapling_0", 4.6, 1.35, 7, 8, 3, .06)
-    make_conifer_lod("spruce_1", 13, 2.45, 7, 10, 1); make_conifer_lod("fir_1", 9.5, 2.6, 6, 10, 2); make_conifer_lod("sapling_1", 4.6, 1.3, 4, 8, 3)
-    make_conifer_lod("spruce_2", 13, 2.3, 3, 4, 1); make_conifer_lod("fir_2", 9.5, 2.5, 3, 4, 2); make_conifer_lod("sapling_2", 4.6, 1.25, 2, 4, 3)
+    make_ski(); make_pole()
     make_aspen("aspen_0", 9, 4, True); make_aspen("aspen_1", 9, 4, False)
     make_rock("rock_a", 11, (1.3, .85, 1.0)); make_rock("rock_b", 12, (1.0, 1.15, .9)); make_rock("rock_c", 13, (1.6, .7, 1.2)); make_rock("hoodoo", 14, (.9, 3.4, .9), 3, True)
     make_lodge("lodge", V(.42, .41, .42, 0), V(.42, .25, .15, 0), 15, 20, 6.2); make_lodge("cabin", V(.40, .39, .4, 0), V(.33, .20, .13, 0), 7, 9, 3.4)

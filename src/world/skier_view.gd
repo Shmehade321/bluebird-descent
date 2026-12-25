@@ -1,12 +1,16 @@
 class_name SkierView extends Node3D
 ## The visible skier. Every pose is computed from the simulation, so nothing needs an animation file.
 
-const THIGH := 0.422
-const SHIN := 0.401
-const UPPER := 0.267
-const FORE := 0.251
 const REST_ARM := Vector3(0.7071, -0.7071, 0.0)
-const PAL_FIXED := {3: "20242c", 4: "15171c", 6: "101018", 7: "c98f6d", 9: "5a3420"}
+const PAL_FIXED := {3: "3a3f49", 4: "1c1e23", 6: "101018", 7: "d9a184", 9: "4a2b1a", 10: "1b1c20", 11: "aab0b8"}
+const REGIONS := 12
+
+# Bone lengths and joint offsets, read from the model.
+var THIGH := 0.0
+var SHIN := 0.0
+var UPPER := 0.0
+var FORE := 0.0
+var _off: Dictionary[String, Vector3] = {}
 
 var body: MeshInstance3D
 var skel: Skeleton3D
@@ -52,8 +56,11 @@ func _setup(outfit: Array, ski: Dictionary) -> void:
 		_id[b[0]] = i; _rest.append(p); _parent.append(int(b[1])); _g.append(Transform3D(Basis(), p))
 		if int(b[1]) >= 0: skel.set_bone_parent(i, int(b[1]))
 		skel.set_bone_rest(i, Transform3D(Basis(), p - (_rest[int(b[1])] if int(b[1]) >= 0 else Vector3.ZERO)))
+	THIGH = _rest[_id.thigh_l].distance_to(_rest[_id.shin_l]); SHIN = _rest[_id.shin_l].distance_to(_rest[_id.foot_l])
+	UPPER = _rest[_id.arm_l].distance_to(_rest[_id.fore_l]); FORE = _rest[_id.fore_l].distance_to(_rest[_id.hand_l])
+	for q: Array in [["spine", "hips"], ["chest", "spine"], ["head", "chest"], ["thigh_l", "hips"], ["thigh_r", "hips"], ["arm_l", "chest"], ["arm_r", "chest"]]: _off[q[0]] = _rest[_id[q[0]]] - _rest[_id[q[1]]]
 	add_child(skel)
-	mat = Models.shader_mat("skier")
+	mat = Models.shader_mat("skier", {weave = load("res://assets/textures/terlenka_nor_gl.jpg")})
 	body = Models.node("skier", mat)
 	skel.add_child(body)
 	var skin := skel.create_skin_from_rest_transforms()
@@ -69,8 +76,8 @@ func _setup(outfit: Array, ski: Dictionary) -> void:
 
 func dress(outfit: Array, ski: Dictionary) -> void:
 	var pal: Array[Color] = []
-	for i in 10: pal.append(Color(PAL_FIXED.get(i, "ffffff")))
-	pal[0] = Color(outfit[0]); pal[1] = Color(outfit[1]); pal[2] = Color(outfit[2]); pal[5] = Color(outfit[3]); pal[8] = Color(outfit[1]).darkened(0.25)
+	for i in REGIONS: pal.append(Color(PAL_FIXED.get(i, "ffffff")))
+	pal[0] = Color(outfit[0]); pal[1] = Color(outfit[1]); pal[2] = Color(outfit[2]); pal[5] = Color(outfit[3]); pal[8] = Color(outfit[2]).lerp(Color(outfit[1]), 0.25)
 	mat.set_shader_parameter("pal", pal)
 	ski_mat.set_shader_parameter("tint", Color(ski.a)); ski_mat.set_shader_parameter("tint_b", Color(ski.b))
 	pole_mat.set_shader_parameter("tint", Color(outfit[1]))
@@ -156,7 +163,7 @@ func _arm(name: String, at: Vector3, to: Vector3, side: float) -> void:
 func pose() -> void:
 	var a := lean * 0.86                                             # body angle into the turn, radians
 	var low := clampf(crouch + tuck * 0.36 - _bump, 0.02, 0.86)
-	var hip_h := lerpf(0.93, 0.50, low)
+	var hip_h := lerpf(0.90, 0.50, low)
 	var hip := Vector3(sin(a) * hip_h, cos(a) * hip_h + 0.03, 0.06 + low * 0.30 + tuck * 0.05)
 	var stance := lerpf(0.13, 0.17, low) + absf(lean) * 0.05
 	var bob := sin(_t * 1.8) * 0.004
@@ -166,11 +173,11 @@ func pose() -> void:
 	var tors := Basis(Vector3.FORWARD, a * 0.52) * Basis(Vector3.UP, -lean * 0.20) * Basis(Vector3.RIGHT, -fold)
 	var hips := Basis(Vector3.FORWARD, a * 0.72) * Basis(Vector3.RIGHT, -fold * 0.62)
 	_g[_id.hips] = Transform3D(hips, hip)
-	var sp := hip + hips * Vector3(0, 0.13, 0)
+	var sp := hip + hips * _off["spine"]
 	_g[_id.spine] = Transform3D(hips.slerp(tors, 0.55), sp)
-	var ch := sp + hips.slerp(tors, 0.55) * Vector3(0, 0.19, 0)
+	var ch := sp + hips.slerp(tors, 0.55) * _off["chest"]
 	_g[_id.chest] = Transform3D(tors, ch)
-	var hd := ch + tors * Vector3(0, 0.25, 0)
+	var hd := ch + tors * _off["head"]
 	_g[_id.head] = Transform3D(Basis(Vector3.FORWARD, a * 0.22) * Basis(Vector3.UP, -lean * 0.28) * Basis(Vector3.RIGHT, -0.10 - tuck * 0.16), hd)
 
 	for i in 2:
@@ -185,13 +192,13 @@ func pose() -> void:
 			ski_b = Basis(Vector3.UP, sg * grab * (0.34 if _grab_kind != 4 else 0.05)) * Basis(Vector3.RIGHT, air * (0.10 - grab * (0.20 if _grab_kind == 4 else 0.0))) * ski_b
 		skis[i].transform = Transform3D(ski_b, foot)
 		var ankle := foot + ski_b * Vector3(0, 0.10 + 0.045, 0.0)
-		var hj := hip + hips * Vector3(sg * 0.10, -0.03, 0)
+		var hj := hip + hips * _off["thigh_" + n]
 		var knee := _bend(hj, ankle, THIGH, SHIN, Vector3(sin(a) * 0.55 - sg * plow * 0.35, 0.12, -1.0))
 		_limb("thigh_" + n, hj, knee, Vector3(sin(a) * 0.4, 0.25, -1))
 		_limb("shin_" + n, knee, ankle, ski_b * Vector3(0, 0, -1))
 		_g[_id["foot_" + n]] = Transform3D(ski_b, foot + ski_b * Vector3(0, 0.145, 0))
 
-		var sh := ch + tors * Vector3(sg * 0.185, 0.15, 0)
+		var sh := ch + tors * _off["arm_" + n]
 		var free := sh + tors.slerp(Basis(), 0.45) * Vector3(sg * 0.23, -0.17, -0.33)
 		var tight := ch + tors * Vector3(sg * 0.07, 0.06, -0.41)
 		var hand := free.lerp(tight, tuck)
@@ -209,7 +216,7 @@ func pose() -> void:
 		_g[_id["hand_" + n]] = Transform3D(_g[_id["fore_" + n]].basis, hand)
 		var back := Vector3(sg * 0.16, -0.80, 0.62).lerp(Vector3(sg * 0.05, 0.06, 1.0), tuck).lerp(Vector3(sg * 0.5, -0.5, 0.9), air * 0.7)
 		if _swing > 0.0 and _swing_side == sg: back = back.lerp(Vector3(sg * 0.10, -1.0, -0.28), sin(_swing * PI) * (1.0 - tuck))
-		_pole(i, hand + (_g[_id["fore_" + n]].basis * Vector3(sg * 0.03, -0.03, 0)), back)
+		_pole(i, hand + (_g[_id["fore_" + n]].basis * Vector3(sg * 0.050, -0.050, -0.018)), back)
 	_commit()
 
 

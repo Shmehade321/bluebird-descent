@@ -10,6 +10,13 @@ uniform float stars = 0.0;
 uniform float aurora = 0.0;
 uniform float sun_glow = 1.0;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+// Photographed sky: upper half of a panorama with the sun at u = 0.5, stored as L / (1 + L).
+uniform sampler2D pano : filter_linear, repeat_enable;
+uniform float photo = 0.0;
+uniform vec3 gain = vec3(1.0);
+uniform float warp = 1.0;
+uniform float sun_az = 0.0;
+uniform vec3 bounce : source_color = vec3(0.7);
 
 vec3 base_sky(vec3 d) {
 	float y = max(d.y, 0.0);
@@ -19,12 +26,19 @@ vec3 base_sky(vec3 d) {
 void sky() {
 	vec3 d = EYEDIR;
 	vec3 c = base_sky(d);
+	if (photo > 0.5) {
+		float el = clamp(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963, 0.0, 1.0);
+		float az = atan(d.x, -d.z) + sun_az;
+		vec3 e = textureLod(pano, vec2(az / 6.2831853 + 0.5, clamp(1.0 - pow(el, warp), 0.001, 0.998)), 0.0).rgb;
+		c = e / max(vec3(1.0) - e, vec3(0.02)) * gain;
+		c = mix(c, low, 0.55 * (1.0 - smoothstep(0.0, 0.10, d.y)));      // haze where the sky meets the land
+	}
 	if (LIGHT0_ENABLED) {
 		float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
-		c += sun_color * (pow(s, 6.0) * 0.12 + pow(s, 48.0) * 0.30 + pow(s, 700.0) * 1.2) * sun_glow;
+		c += sun_color * (pow(s, 6.0) * 0.12 + pow(s, 48.0) * 0.30 + pow(s, 700.0) * 1.2) * sun_glow * (photo > 0.5 ? 0.35 : 1.0);
 		if (!AT_CUBEMAP_PASS) c += sun_color * smoothstep(0.99972, 0.99988, s) * 14.0 * sun_glow;
 	}
-	if (!AT_CUBEMAP_PASS && d.y > 0.01) {
+	if (photo < 0.5 && !AT_CUBEMAP_PASS && d.y > 0.01) {
 		vec2 uv = d.xz / (d.y + 0.16);
 		if (stars > 0.01) {
 			vec2 g = uv * 95.0; vec2 id = floor(g);
@@ -47,6 +61,6 @@ void sky() {
 		float thick = smoothstep(1.0 - cover + 0.05, 1.0 - cover + 0.42, n + 0.16);
 		c = mix(c, mix(cloud_lit, cloud_dark, thick * 0.8), a * smoothstep(0.015, 0.16, d.y) * 0.92);
 	}
-	if (d.y < 0.0) c = mix(low, low * 0.9, clamp(-d.y * 4.0, 0.0, 1.0));
+	if (d.y < 0.0) c = AT_CUBEMAP_PASS ? bounce : low;
 	COLOR = c;
 }

@@ -12,19 +12,15 @@ var gate_nodes: Array[Node3D] = []
 var ring_nodes: Array[MeshInstance3D] = []
 var chairs: MultiMeshInstance3D
 var _chair_path: Array[Vector3] = []
-var _ridge := FastNoiseLite.new()
-var _rib := FastNoiseLite.new()
+var _dem := PackedFloat32Array()    # real terrain around the resort, metres above the valley floor
+var _org := Vector2.ZERO             # world x,z of the middle of that terrain
 var _hits: Array[Dictionary] = []
 var _time := 0.0
 
 
 func build(p_course: Course, p_mood: Dictionary) -> void:
 	course = p_course; mood = p_mood
-	_ridge.seed = int(course.spec.seed) + 3
-	_ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	_ridge.fractal_octaves = 5; _ridge.fractal_gain = 0.48; _ridge.frequency = 1.0 / 2600.0
-	_rib.seed = 21; _rib.fractal_type = FastNoiseLite.FRACTAL_RIDGED; _rib.fractal_octaves = 3; _rib.frequency = 1.0 / 420.0
+	_load_range()
 	if mood.get("lamps", 0.0) > 0.0:
 		var s := -20.0; var side := 1.0
 		while s < course.length + 60.0:
@@ -32,10 +28,14 @@ func build(p_course: Course, p_mood: Dictionary) -> void:
 			side = -side; s += 34.0
 	var utah: bool = course.spec.resort == "utah"
 	var night: bool = lamps.size() > 0
-	snow_mat = Models.shader_mat("snow", {detail_nor = load("res://assets/textures/snow_02_nor_gl.jpg"), rock_tex = load("res://assets/textures/rock_face_03_diffuse.jpg"),
-		noise_tex = Models.noise(), ice = 1.0 if course.spec.get("snow") == "ice" else 0.0,
-		rock_tint = Color(0.56, 0.33, 0.25) if utah else Color(0.52, 0.52, 0.55), sparkle = 0.35 if night else 1.0})
+	var tint := Color(0.66, 0.50, 0.42) if utah else Color(0.52, 0.51, 0.52)
+	snow_mat = Models.shader_mat("snow", {detail_nor = load("res://assets/textures/snow_02_nor_gl.jpg"), wind_nor = load("res://assets/textures/snow_field_aerial_nor_gl.jpg"), marks = load("res://assets/textures/piste_marks.png"),
+		rock_tex = load("res://assets/textures/cliff_side_diffuse.jpg"), rock_nor = load("res://assets/textures/cliff_side_nor_gl.jpg"),
+		range_nor = load("res://assets/ranges/%s_n.png" % course.spec.resort), range_sun = _range_shadow(), range_org = _org, treeline = TREELINE[course.spec.resort] - _org_y,
+		noise_tex = Models.noise(), ice = 1.0 if course.spec.get("snow") == "ice" else 0.0, worn = 0.25 if course.spec.get("snow") == "powder" else 1.0,
+		rock_tint = tint, warmth = 0.75 if utah else 0.12, sparkle = 0.35 if night else 1.0})
 	Models.tree().set_shader_parameter("snow", {"overcast": 0.95, "storm": 1.0}.get(course.spec.sky, 0.78))
+	RenderingServer.global_shader_parameter_set("tree_snow", {"overcast": 0.95, "storm": 1.0, "golden": 0.68, "bluebird": 0.82}.get(course.spec.sky, 0.80))
 	Models.prop().set_shader_parameter("glow", 1.5 if night or course.spec.sky in ["aurora", "sunset"] else 0.55)
 	_terrain()
 	_kickers()
@@ -88,7 +88,7 @@ func _terrain() -> void:
 ## A (QUADS+1)^2 grid plus a skirt ring that hides cracks between detail levels.
 func _chunk_arrays(at: Vector2i) -> Array:
 	var side := QUADS + 1
-	var pos := PackedVector3Array(); var nor := PackedVector3Array(); var col := PackedColorArray()
+	var pos := PackedVector3Array(); var nor := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array()
 	var org := Vector3(-Course.HALF + at.x * Course.CELL, 0, -(Course.S0 + at.y * Course.CELL))
 	for j in side:
 		var r := mini(at.y + j, course.rows - 1)
@@ -106,15 +106,16 @@ func _chunk_arrays(at: Vector2i) -> Array:
 			nor.append(Vector3((l - rr) / 4.0, 1.0, (d - u) / 4.0).normalized())
 			var off := absf(x - course.center[r]) - course.half_w[r]
 			var groom := (1.0 - smoothstep(-1.0, 1.5, off)) if course.spec.get("snow") != "powder" else 0.0
+			uv.append(Vector2(x - course.center[r], s))
 			var hollow := clampf(((l + rr + u + d) * 0.25 - y) * 0.7, 0.0, 0.35)
 			col.append(Color(groom, 0.0, _lamp_at(Vector3(x, y, -s)), 1.0 - hollow))
 	for e in 4:
 		for i in side:
 			var k: int = [i, QUADS * side + i, i * side, i * side + QUADS][e]
-			pos.append(pos[k] - Vector3(0, 5.0, 0)); nor.append(nor[k]); col.append(col[k])
+			pos.append(pos[k] - Vector3(0, 5.0, 0)); nor.append(nor[k]); col.append(col[k]); uv.append(uv[k])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_COLOR] = col
+	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_COLOR] = col; a[Mesh.ARRAY_TEX_UV] = uv
 	return a
 
 
@@ -150,9 +151,9 @@ func _kickers() -> void:
 			for i in nx:
 				var p := [pt.call(i, j), pt.call(i + 1, j), pt.call(i, j + 1), pt.call(i + 1, j + 1)]
 				st.set_color(Color(1, 0, _lamp_at(p[0]), 1)); st.set_smooth_group(0)
-				for q in [0, 2, 1, 1, 2, 3]: st.add_vertex(p[q])
+				for q in [0, 2, 1, 1, 2, 3]: st.set_uv(Vector2(p[q].x - course.sample(course.center, -p[q].z), -p[q].z)); st.add_vertex(p[q])
 		st.set_smooth_group(-1)
-		st.set_color(Color(1, 0, 0, 0.7))
+		st.set_color(Color(1, 0, 0, 0.62)); st.set_uv(Vector2(500, 0))
 		for i in nx:                                               # the face under the lip
 			var a: Vector3 = pt.call(i, nz); var b: Vector3 = pt.call(i + 1, nz)
 			var a2 := Vector3(a.x, course.grid_height(a.x, a.z) - 1.0, a.z); var b2 := Vector3(b.x, course.grid_height(b.x, b.z) - 1.0, b.z)
@@ -179,76 +180,115 @@ func _kickers() -> void:
 
 # ---------------------------------------------------------------- distance
 
-## Terrain height anywhere in the valley. Matches the course at its edges.
+const DEM_N := 512
+const DEM_STEP := 32.0
+const TREELINE := {"colorado": 330.0, "vermont": 2000.0, "michigan": 2000.0, "utah": 260.0, "california": 380.0, "alaska": 60.0}      # above the valley floor
+var _org_y := 0.0
+
+func _load_range() -> void:
+	var f := FileAccess.open("res://assets/ranges/%s.rng" % course.spec.resort, FileAccess.READ)
+	var lo := f.get_float(); var hi := f.get_float()
+	var raw := f.get_buffer(f.get_length() - 8).decompress(DEM_N * DEM_N * 2, FileAccess.COMPRESSION_DEFLATE)
+	_dem.resize(DEM_N * DEM_N)
+	var k := (hi - lo) / 65535.0
+	for i in _dem.size(): _dem[i] = lo + raw.decode_u16(i * 2) * k
+	_org = Vector2(0, -(course.length + 260.0))
+	_org_y = -(course.sample(course.elev, course.length + Course.RUNOUT) - 40.0)
+
+
+func _range(x: float, z: float) -> float:
+	var fx := clampf((x - _org.x) / DEM_STEP + DEM_N * 0.5 - 0.5, 0.0, DEM_N - 1.001); var fz := clampf((z - _org.y) / DEM_STEP + DEM_N * 0.5 - 0.5, 0.0, DEM_N - 1.001)
+	var c := int(fx); var r := int(fz); var i := r * DEM_N + c
+	fx -= c; fz -= r
+	return lerpf(lerpf(_dem[i], _dem[i + 1], fx), lerpf(_dem[i + DEM_N], _dem[i + DEM_N + 1], fx), fz) - _org_y
+
+
+## Which parts of the range the peaks around it keep in shadow. One sweep away from the sun.
+func _range_shadow() -> ImageTexture:
+	var az := deg_to_rad(mood.az); var to_sun := Vector2(-sin(az), -cos(az))
+	var drop := tan(deg_to_rad(mood.elev)) * DEM_STEP
+	var along_z := absf(to_sun.y) >= absf(to_sun.x)
+	var slope := (to_sun.x / absf(to_sun.y)) if along_z else (to_sun.y / absf(to_sun.x))
+	drop *= sqrt(1.0 + slope * slope)
+	var fwd := (to_sun.y if along_z else to_sun.x) < 0.0          # start at the sunny edge
+	var top := PackedFloat32Array(); top.resize(DEM_N); top.fill(-1e6)
+	var px := PackedByteArray(); px.resize(DEM_N * DEM_N)
+	for a in DEM_N:
+		var row := a if fwd else DEM_N - 1 - a
+		var next := PackedFloat32Array(); next.resize(DEM_N)
+		for b in DEM_N:
+			var q := clampf(b + slope, 0.0, DEM_N - 1.001); var j := int(q)
+			var i := row * DEM_N + b if along_z else b * DEM_N + row
+			var cast := lerpf(top[j], top[j + 1], q - j) - drop
+			var y := _dem[i]
+			next[b] = maxf(cast, y)
+			px[i] = int(255.0 * (1.0 - clampf((cast - y) / 28.0, 0.0, 1.0)))
+		top = next
+	return ImageTexture.create_from_image(Image.create_from_data(DEM_N, DEM_N, false, Image.FORMAT_R8, px))
+
+
+## Terrain height anywhere outside the course. Meets the course at its edges and the real range further out.
 func macro(x: float, s: float) -> float:
-	var end := course.length + Course.RUNOUT - 4.0
-	var sc := clampf(s, Course.S0, end)
-	var row := int(course.row_f(sc)) * Course.COLS
-	var base := course.sample(course.elev, sc)
-	if s < Course.S0: base += minf((Course.S0 - s) * 0.42, 420.0)
-	if s > end: base -= 60.0 * (1.0 - exp(-(s - end) / 500.0))
-	var a := absf(x)
-	var y := base
-	var edge_l := course.h[row] - course.elev[int(course.row_f(sc))]
-	var edge_r := course.h[row + Course.COLS - 1] - course.elev[int(course.row_f(sc))]
-	if a > Course.HALF:
-		var fade := 1.0 - smoothstep(0.0, 700.0, maxf(s - end, 0.0))
-		y += (edge_r if x > 0.0 else edge_l) * fade + 150.0 * (1.0 - exp(-(a - Course.HALF) / 420.0)) * (0.35 + 0.65 * fade)
-	elif s > end or s < Course.S0:
-		y += lerpf(0.0, (edge_r if x > 0.0 else edge_l), smoothstep(30.0, Course.HALF, a)) * (1.0 - smoothstep(0.0, 700.0, maxf(s - end, 0.0)))
-	var far := Vector2(maxf(a - Course.HALF, 0.0), maxf(maxf(s - end, Course.S0 - s), 0.0)).length()
-	var r := _ridge.get_noise_2d(x, s) * 0.5 + 0.5
-	y += smoothstep(30.0, 260.0, far) * (r - 0.4) * 46.0
-	var tall: float = {"alaska": 0.95, "michigan": 0.16, "vermont": 0.42, "utah": 0.62}.get(course.spec.resort, 1.0)
-	if course.spec.sky == "storm": tall *= 0.35
-	y += smoothstep(650.0, 3000.0, far) * (pow(r, 1.7) * 1400.0 + (_rib.get_noise_2d(x, s) * 0.5 + 0.5) * 170.0 * r) * tall
-	return y
+	var end := course.length + Course.RUNOUT
+	var ex := clampf(x, -Course.HALF, Course.HALF); var es := clampf(s, Course.S0, end)
+	var side := absf(x - ex); var ends := absf(s - es)
+	var d := sqrt(side * side + ends * ends)
+	var y := course.grid_height(ex, -es) + 120.0 * (1.0 - exp(-side / 300.0))
+	if s < Course.S0: y += minf(ends * 0.30, 60.0)
+	if s > end: y -= 40.0 * (1.0 - exp(-ends / 400.0))
+	return lerpf(y, _range(x, -s), smoothstep(60.0, 1300.0 if s < end else 900.0, d))
 
 
-func _grid_mesh(nu: int, nv: int, at: Callable, peaks := false) -> void:
-	var pos := PackedVector3Array(); pos.resize((nu + 1) * (nv + 1))
+## A band of terrain around the course, from `d0` to `d1` metres away, in sectors so unseen parts cost nothing.
+func _band(d0: float, d1: float, cols: int, rows: int, power: float, sectors: int, skirt: float) -> void:
+	var end := course.length + Course.RUNOUT
+	var w := Course.HALF; var l := end - Course.S0; var around := 4.0 * w + 2.0 * l
+	var n := cols + 1
+	var pos := PackedVector3Array(); pos.resize(n * (rows + 1)); var far := PackedFloat32Array(); far.resize(rows + 1)
+	for v in rows + 1: far[v] = d0 if v == 0 else d0 + (d1 - d0) * pow(float(v - 1) / (rows - 1), power)
+	var parts := []; parts.resize(rows + 1)
 	var id := WorkerThreadPool.add_group_task(func(v: int) -> void:
-		for u in nu + 1:
-			var q: Vector2 = at.call(u, v)
-			pos[v * (nu + 1) + u] = Vector3(q.x, macro(q.x, q.y), -q.y), nv + 1, 1, true)      # single writer
+		var line := PackedVector3Array(); line.resize(n)
+		for u in n:
+			var q := around * (u % cols) / cols; var r := Vector2.ZERO
+			if q < 2.0 * w: r = Vector2(-w + q, end)
+			elif q < 2.0 * w + l: r = Vector2(w, end - (q - 2.0 * w))
+			elif q < 4.0 * w + l: r = Vector2(w - (q - 2.0 * w - l), Course.S0)
+			else: r = Vector2(-w, Course.S0 + (q - 4.0 * w - l))
+			var core := Vector2(0, clampf(r.y, Course.S0 + w, end - w))
+			var p := r + (r - core).normalized() * far[v]
+			line[u] = Vector3(p.x, macro(p.x, p.y) - (skirt if v == 0 else 0.0), -p.y)
+		parts[v] = line, rows + 1, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(id)
-	var nor := PackedVector3Array(); nor.resize(pos.size())
-	var idx := PackedInt32Array()
-	for v in nv:
-		for u in nu:
-			var a := v * (nu + 1) + u; var b := a + 1; var c := a + nu + 1; var d := c + 1
-			var n := (pos[b] - pos[a]).cross(pos[c] - pos[a])
-			if n.y < 0.0: idx.append_array([a, b, c, b, d, c]); n = -n
-			else: idx.append_array([a, c, b, b, c, d])
-			for k in [a, b, c, d]: nor[k] += n
-	if peaks:
-		for v in nv + 1:
-			var n := nor[v * (nu + 1)] + nor[v * (nu + 1) + nu]
-			nor[v * (nu + 1)] = n; nor[v * (nu + 1) + nu] = n
-	var col := PackedColorArray(); col.resize(pos.size())
-	for i in pos.size(): nor[i] = nor[i].normalized(); col[i] = Color(0, 1.0 if peaks else 0.0, 0, 1)
-	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = pos; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var n := MeshInstance3D.new()
-	n.mesh = m; n.material_override = snow_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
+	for v in rows + 1: for u in n: pos[v * n + u] = parts[v][u]
+	for k in sectors:
+		var c0 := cols * k / sectors; var c1 := cols * (k + 1) / sectors; var m := c1 - c0 + 1
+		var p := PackedVector3Array(); var nor := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+		var org := pos[(rows / 2) * n + (c0 + c1) / 2]
+		for v in rows + 1:
+			for u in range(c0, c1 + 1):
+				p.append(pos[v * n + u] - org)
+				var a := pos[mini(v + 1, rows) * n + u] - pos[maxi(v - 1, 1) * n + u]; var b := pos[v * n + (u + 1) % cols] - pos[v * n + (u - 1 + cols) % cols]
+				var nn := a.cross(b).normalized()
+				nor.append(nn if nn.y > 0.0 else -nn)
+				col.append(Color(0, smoothstep(120.0, 900.0, far[v]), 0, 1)); uv.append(Vector2(500, 0))
+		for v in rows:
+			for u in m - 1:
+				var a := v * m + u
+				if (p[a + 1] - p[a]).cross(p[a + m] - p[a]).y < 0.0: idx.append_array([a, a + 1, a + m, a + 1, a + m + 1, a + m])
+				else: idx.append_array([a, a + m, a + 1, a + 1, a + m, a + m + 1])
+		var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = p; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var node := MeshInstance3D.new()
+		node.mesh = am; node.position = org; node.material_override = snow_mat; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
 
 
 func _far() -> void:
-	var end := course.length + Course.RUNOUT - 4.0
-	var mid := (end + Course.S0) * 0.5; var reach := (end - Course.S0) * 0.5
-	var nv := int((end - Course.S0) / 16.0)
-	for sg: float in [-1.0, 1.0]:                                  # hillsides either side of the run
-		_grid_mesh(18, nv, func(u: int, v: int) -> Vector2: return Vector2(sg * (Course.HALF - 1.0 + 900.0 * pow(u / 18.0, 1.8)), lerpf(Course.S0, end, float(v) / nv)))
-	for e in 2:                                                    # above the start and below the finish
-		_grid_mesh(44, 16, func(u: int, v: int) -> Vector2:
-			var d := 900.0 * pow(v / 16.0, 1.7) - 1.0
-			var t := u / 44.0 * 2.0 - 1.0
-			return Vector2(t * (Course.HALF + d * 1.2) , (Course.S0 - d) if e == 0 else (end + d)))
-	_grid_mesh(260, 52, func(u: int, v: int) -> Vector2:          # the range around the valley
-		var ang := TAU * u / 260.0; var k := pow(v / 52.0, 1.45)
-		return Vector2(sin(ang) * (720.0 + 7000.0 * k), mid + cos(ang) * (reach + 600.0 + 7000.0 * k)), true)
+	var around := 4.0 * Course.HALF + 2.0 * (course.length + Course.RUNOUT - Course.S0)
+	_band(-1.0, 700.0, int(around / 14.0), 26, 1.5, 10, 1.0)
+	_band(690.0, 7400.0, 900, 64, 1.6, 16, 30.0)
 
 
 # ---------------------------------------------------------------- forest
@@ -274,22 +314,42 @@ func _forest() -> void:
 		if kind >= Course.Kind.ROCK_A: _tree_layer(TREE_NAMES[kind], org, xf, 0.0, 700.0, _rock_mat(), true)
 		elif kind == Course.Kind.ASPEN:
 			_tree_layer("aspen_0", org, xf, 0.0, 95.0, Models.tree(), true); _tree_layer("aspen_1", org, xf, 95.0, 900.0, Models.tree(), false)
-		else:
-			var n: String = TREE_NAMES[kind]
-			_tree_layer(n + "_0", org, xf, 0.0, 85.0, Models.tree(), true)
-			_tree_layer(n + "_1", org, xf, 85.0, 260.0, Models.tree(), true)
-			_tree_layer(n + "_2", org, xf, 260.0, 0.0, Models.tree(), false)
-	# Loose forest on the slopes beyond the playable area.
-	var tall: float = 1.0 if course.spec.resort != "alaska" else 0.3
+		else: _firs(kind, org, xf, r)
+	# Loose forest on the slopes beyond the playable area, down to where the mountains take over.
+	var tall: float = 1.0 if course.spec.resort != "alaska" else 0.12
+	var patch := FastNoiseLite.new(); patch.seed = 11; patch.frequency = 1.0 / 130.0
 	for sg: float in [-1.0, 1.0]:
-		for block in ceili((course.length + 240.0) / 300.0):
-			var xf: Array[Transform3D] = []
-			var org := Vector3(sg * 330.0, 0, -(block * 300.0 + 60.0))
-			for i in int(420 * tall):
-				var x := sg * (Course.HALF + 2.0 + 420.0 * pow(r.randf(), 1.4)); var s := -org.z + r.randf_range(-150.0, 150.0)
-				if s > course.length + Course.RUNOUT: continue
-				xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.8, 1.45)), Vector3(x, macro(x, s) - 0.8, -s) - org))
-			if xf.size(): _tree_layer("spruce_2", org, xf, 0.0, 0.0, Models.tree(), false)
+		for block in ceili((course.length + 700.0) / 260.0):
+			for belt in 2:
+				var xf: Array[Transform3D] = []; var mix: Array[Transform3D] = []
+				var org := Vector3(sg * (260.0 if belt == 0 else 520.0), 0, -(block * 260.0 - 60.0))
+				org.y = macro(org.x, -org.z)
+				for i in int((520 if belt == 0 else 700) * tall):
+					var x := sg * (Course.HALF + 3.0 + (200.0 * r.randf() if belt == 0 else 200.0 + 420.0 * r.randf())); var s := -org.z + r.randf_range(-130.0, 130.0)
+					if patch.get_noise_2d(x, s) < -0.12: continue
+					var y := macro(x, s)
+					if absf(macro(x + 3.0, s) - y) > 3.2 or y > TREELINE[course.spec.resort] - _org_y + 120.0: continue
+					var t := Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.35)), Vector3(x, y - 0.5, -s) - org)
+					if r.randf() < 0.5: xf.append(t)
+					else: mix.append(t)
+				if xf.size(): _tree_layer("spruce_a_1", org, xf, 0.0, 0.0, Models.far_tree(), false)
+				if mix.size(): _tree_layer("spruce_b_1", org, mix, 0.0, 0.0, Models.far_tree(), false)
+
+
+## Splits a patch of conifers between the scanned trees that suit it.
+func _firs(kind: int, org: Vector3, xf: Array[Transform3D], r: RandomNumberGenerator) -> void:
+	var pick := {}
+	for t in xf:
+		var n := "sapling_a"; var k := 1.0; var slim := r.randf_range(0.70, 0.92)
+		if kind == Course.Kind.SPRUCE: n = "spruce_a" if r.randf() < 0.55 else "spruce_b"
+		elif kind == Course.Kind.FIR:
+			n = "pine_a" if r.randf() < 0.35 else "spruce_b"
+			k = 0.95 if n == "pine_a" else 0.78
+		if not pick.has(n): pick[n] = [] as Array[Transform3D]
+		pick[n].append(Transform3D(t.basis.scaled(Vector3(k * slim, k, k * slim)), t.origin - Vector3(0, 0.25 if n != "sapling_a" else 0.1, 0)))
+	for n: String in pick:
+		_tree_layer(n + "_0", org, pick[n], 0.0, 62.0, Models.fir(n), true)
+		_tree_layer(n + "_1", org, pick[n], 62.0, 0.0, Models.far_tree(), false)
 
 
 func _rock_mat() -> ShaderMaterial:

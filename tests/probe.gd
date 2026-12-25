@@ -11,6 +11,7 @@ func begin(arg: String) -> void:
 		"shots": _shots(p[1], p[2], p[3])
 		"bench": _bench(p[1], p[2])
 		"pages": _pages(p[1])
+		"seq": _seq(p[1], p[2], float(p[3]), int(p[4]))
 		"play", "unit":
 			var t: Node = load("res://tests/%s.gd" % p[0]).new(); add_child(t); t.begin(p[1], p[2] if p.size() > 2 else "")
 
@@ -85,4 +86,20 @@ func _pages(out: String) -> void:
 	var m := Game.menu
 	for x in [["main", func() -> void: m.main()], ["season", func() -> void: m.season("vermont")], ["talk", func() -> void: m.briefing(Catalog.EVENTS[3])], ["free", func() -> void: m.free_ski()], ["locker", func() -> void: m.locker()], ["records", func() -> void: m.records()], ["settings", func() -> void: m.settings(m.main)], ["controls", func() -> void: m.settings(m.main, "Controls")], ["credits", func() -> void: m.credits()], ["ending", func() -> void: m.ending()]]:
 		x[1].call(); await get_tree().create_timer(1.6).timeout; await _snap("page_" + x[0])
+	get_tree().quit()
+
+
+## A strip of frames 1/20 s apart, for spotting popping, flicker and seams in motion.
+func _seq(id: String, out: String, from: float, n: int) -> void:
+	_out = out
+	await _go(id)
+	Game.run.start_countdown()
+	while Game.run.time < from:
+		Engine.time_scale = 4.0 if Game.run.time < from - 1.0 else 1.0
+		await get_tree().process_frame
+	for i in n:
+		var t := from + i * 0.05
+		Engine.time_scale = 0.12
+		while Game.run.time < t: await get_tree().process_frame
+		await _snap("%s_seq%02d" % [id, i])
 	get_tree().quit()
