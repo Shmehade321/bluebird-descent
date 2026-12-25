@@ -137,7 +137,7 @@ flowchart LR
     CODE[Code only] --> G[make_models.py<br/>make_audio.py<br/>make_snow.py] --> OT[Buildings, lifts, gear,<br/>all sound and music, ski marks]
 ```
 
-- **Night, aurora and storm** skies are drawn by a shader. The other five are photographs.
+- **Skies:** night and aurora are drawn by a shader. The rest are photographs, and the storm reuses the overcast one.
 - **Shadows:** real shadows close to the skier. Every tree's shadow is also painted into one map of the slope, which covers the distance and the Low preset.
 - **Skier:** each pose is computed from the simulation. There are no animation files.
 
