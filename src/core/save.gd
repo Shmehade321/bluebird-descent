@@ -16,21 +16,29 @@ static func fresh() -> Dictionary:
 func load_file() -> void:
 	data = fresh()
 	for p in [path, path + ".bak"]:
-		if not FileAccess.file_exists(p): continue
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
-		if d is Dictionary and d.get("version") == 1:
+		var d := _read(p)
+		if d:
 			for k in data: if d.has(k) and typeof(d[k]) == typeof(data[k]) or (data[k] is int and d.get(k) is float): data[k] = d[k]
 			data.cash = int(data.cash)
 			return
 
 
+## The career in a file, or nothing if the file is missing, damaged or from another version.
+static func _read(p: String) -> Dictionary:
+	if not FileAccess.file_exists(p): return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return d if d is Dictionary and d.get("version") == 1 else {}
+
+
+## Only a readable save may replace the backup, and only a readable new file may replace the save.
 func store() -> void:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null: push_warning("Could not write the save file"); return
 	f.store_string(JSON.stringify(data, "\t")); f.close()
+	if _read(tmp).is_empty(): push_warning("Could not write the save file"); return
 	var dir := DirAccess.open("user://")
-	if FileAccess.file_exists(path): dir.copy(path, path + ".bak")
+	if _read(path): dir.copy(path, path + ".bak")
 	dir.rename(tmp, path)
 
 
