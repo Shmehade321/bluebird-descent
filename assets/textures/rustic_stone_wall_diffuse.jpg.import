@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5evy7ymry7n1"
 path.s3tc="res://.godot/imported/rustic_stone_wall_diffuse.jpg-6f2fcd3f7e4748b1822b9b77b0a5d6b6.s3tc.ctex"
+path.etc2="res://.godot/imported/rustic_stone_wall_diffuse.jpg-6f2fcd3f7e4748b1822b9b77b0a5d6b6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rustic_stone_wall_diffuse.jpg"
-dest_files=["res://.godot/imported/rustic_stone_wall_diffuse.jpg-6f2fcd3f7e4748b1822b9b77b0a5d6b6.s3tc.ctex"]
+dest_files=["res://.godot/imported/rustic_stone_wall_diffuse.jpg-6f2fcd3f7e4748b1822b9b77b0a5d6b6.s3tc.ctex", "res://.godot/imported/rustic_stone_wall_diffuse.jpg-6f2fcd3f7e4748b1822b9b77b0a5d6b6.etc2.ctex"]
 
 [params]
 

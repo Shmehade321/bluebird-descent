@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxonin8wyo256"
 path.s3tc="res://.godot/imported/rustic_stone_wall_nor_gl.jpg-50eefefb875667afc031c0ba79af71ea.s3tc.ctex"
+path.etc2="res://.godot/imported/rustic_stone_wall_nor_gl.jpg-50eefefb875667afc031c0ba79af71ea.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/rustic_stone_wall_nor_gl.jpg"
-dest_files=["res://.godot/imported/rustic_stone_wall_nor_gl.jpg-50eefefb875667afc031c0ba79af71ea.s3tc.ctex"]
+dest_files=["res://.godot/imported/rustic_stone_wall_nor_gl.jpg-50eefefb875667afc031c0ba79af71ea.s3tc.ctex", "res://.godot/imported/rustic_stone_wall_nor_gl.jpg-50eefefb875667afc031c0ba79af71ea.etc2.ctex"]
 
 [params]
 

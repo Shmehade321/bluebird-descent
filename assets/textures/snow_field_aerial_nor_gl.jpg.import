@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cggbq8badv4yg"
 path.s3tc="res://.godot/imported/snow_field_aerial_nor_gl.jpg-7bfd9bfc11eefa1647b71ac8ef688868.s3tc.ctex"
+path.etc2="res://.godot/imported/snow_field_aerial_nor_gl.jpg-7bfd9bfc11eefa1647b71ac8ef688868.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/snow_field_aerial_nor_gl.jpg"
-dest_files=["res://.godot/imported/snow_field_aerial_nor_gl.jpg-7bfd9bfc11eefa1647b71ac8ef688868.s3tc.ctex"]
+dest_files=["res://.godot/imported/snow_field_aerial_nor_gl.jpg-7bfd9bfc11eefa1647b71ac8ef688868.s3tc.ctex", "res://.godot/imported/snow_field_aerial_nor_gl.jpg-7bfd9bfc11eefa1647b71ac8ef688868.etc2.ctex"]
 
 [params]
 

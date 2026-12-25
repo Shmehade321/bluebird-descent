@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd4jj44fmy5w7"
 path.s3tc="res://.godot/imported/terlenka_nor_gl.jpg-207c6181cb5893e6b7dfbb616c1041e7.s3tc.ctex"
+path.etc2="res://.godot/imported/terlenka_nor_gl.jpg-207c6181cb5893e6b7dfbb616c1041e7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/terlenka_nor_gl.jpg"
-dest_files=["res://.godot/imported/terlenka_nor_gl.jpg-207c6181cb5893e6b7dfbb616c1041e7.s3tc.ctex"]
+dest_files=["res://.godot/imported/terlenka_nor_gl.jpg-207c6181cb5893e6b7dfbb616c1041e7.s3tc.ctex", "res://.godot/imported/terlenka_nor_gl.jpg-207c6181cb5893e6b7dfbb616c1041e7.etc2.ctex"]
 
 [params]
 

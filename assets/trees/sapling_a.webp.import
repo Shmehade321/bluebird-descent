@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cg1hiwcsp0ali"
 path.s3tc="res://.godot/imported/sapling_a.webp-a014198f9032d7b0948b0de6c77f6965.s3tc.ctex"
+path.etc2="res://.godot/imported/sapling_a.webp-a014198f9032d7b0948b0de6c77f6965.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/trees/sapling_a.webp"
-dest_files=["res://.godot/imported/sapling_a.webp-a014198f9032d7b0948b0de6c77f6965.s3tc.ctex"]
+dest_files=["res://.godot/imported/sapling_a.webp-a014198f9032d7b0948b0de6c77f6965.s3tc.ctex", "res://.godot/imported/sapling_a.webp-a014198f9032d7b0948b0de6c77f6965.etc2.ctex"]
 
 [params]
 

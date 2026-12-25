@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0s3c000ycynr"
 path.s3tc="res://.godot/imported/spruce_a_n.webp-f0a18f0331ebfb66241d0ab73535e081.s3tc.ctex"
+path.etc2="res://.godot/imported/spruce_a_n.webp-f0a18f0331ebfb66241d0ab73535e081.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/trees/spruce_a_n.webp"
-dest_files=["res://.godot/imported/spruce_a_n.webp-f0a18f0331ebfb66241d0ab73535e081.s3tc.ctex"]
+dest_files=["res://.godot/imported/spruce_a_n.webp-f0a18f0331ebfb66241d0ab73535e081.s3tc.ctex", "res://.godot/imported/spruce_a_n.webp-f0a18f0331ebfb66241d0ab73535e081.etc2.ctex"]
 
 [params]
 
