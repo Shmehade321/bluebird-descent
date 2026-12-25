@@ -13,6 +13,21 @@ const MEDAL := [Color("5d6f88"), Color("d08a52"), Color("cfd9e6"), Color("ffcf5a
 const MEDAL_NAME := ["No medal", "Bronze", "Silver", "Gold"]
 
 static var _theme: Theme
+## Phones and tablets, or `--touch` on a computer to try their layout.
+static var touch: bool = OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+
+
+## Space to keep clear of a phone's notch and rounded corners, left and right. Always zero on a computer.
+static func notch() -> Vector2:
+	if not OS.has_feature("mobile"): return Vector2.ZERO
+	var win := DisplayServer.window_get_size(); var r := DisplayServer.get_display_safe_area()
+	var k := (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.x / maxf(win.x, 1.0)
+	return Vector2(maxf(r.position.x, 0.0), maxf(win.x - r.end.x, 0.0)) * k
+
+
+## Keeps a full-screen layer inside the notch.
+static func inset(c: Control) -> void:
+	var n := notch(); c.offset_left = n.x; c.offset_right = -n.y
 
 
 static func font(w: String) -> FontFile: return load("res://assets/fonts/%s.ttf" % {head = "BarlowCondensed-ExtraBoldItalic", bold = "BarlowCondensed-Bold", semi = "BarlowCondensed-SemiBold", med = "BarlowCondensed-Medium", text = "Barlow-Regular", text_m = "Barlow-Medium"}[w])

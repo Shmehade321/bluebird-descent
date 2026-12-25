@@ -26,12 +26,12 @@ func _ready() -> void:
 func _open(back := Callable(), dim := 0.0) -> Control:
 	if _page: _root.remove_child(_page); _page.queue_free()
 	_back = back; _dialog = []; _binding = ""
-	_page = Control.new(); _page.set_anchors_preset(Control.PRESET_FULL_RECT); _page.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_page)
+	_page = Control.new(); _page.set_anchors_preset(Control.PRESET_FULL_RECT); _page.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_page); Ui.inset(_page); var n := Ui.notch()
 	if dim > 0.0:
-		var r := ColorRect.new(); r.color = Color(0.02, 0.05, 0.10, dim); r.set_anchors_preset(Control.PRESET_FULL_RECT); _page.add_child(r)
+		var r := ColorRect.new(); r.color = Color(0.02, 0.05, 0.10, dim); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = -n.x; r.offset_right = n.y; _page.add_child(r)
 	else:
 		var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.02, 0.06, 0.13, 0.80)); gr.set_color(1, Color(0.02, 0.06, 0.13, 0.0)); gt.gradient = gr; gt.width = 64; gt.height = 4
-		g.texture = gt; g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; g.stretch_mode = TextureRect.STRETCH_SCALE; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); g.set_anchor(SIDE_RIGHT, 0.62, true); _page.add_child(g)
+		g.texture = gt; g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; g.stretch_mode = TextureRect.STRETCH_SCALE; g.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); g.set_anchor(SIDE_RIGHT, 0.62, true); g.offset_left = -n.x; _page.add_child(g)
 	return _page
 
 
@@ -88,7 +88,7 @@ func main() -> void:
 	var i := Save.next_event(); var e := Catalog.EVENTS[i]; var champ := Save.medal("fin_2") >= 1
 	var first := Ui.button("Start the season" if Save.data.medals.is_empty() else ("Season" if champ else "Continue: %s" % e.title), func() -> void: season(e.resort if not champ else "colorado") if Save.data.medals.size() else briefing(e), 460)
 	b.add_child(first)
-	for x in [["Tour map", func() -> void: season(e.resort)], ["Free ski", free_ski], ["Locker", locker], ["Records", records], ["Settings", func() -> void: settings(main)], ["Credits", credits], ["Quit", func() -> void: get_tree().quit()]]: b.add_child(Ui.button(x[0], x[1], 460))
+	for x in [["Tour map", func() -> void: season(e.resort)], ["Free ski", free_ski], ["Locker", locker], ["Records", records], ["Settings", func() -> void: settings(main)], ["Credits", credits], ["Quit", func() -> void: get_tree().quit()]].slice(0, 6 if Ui.touch else 7): b.add_child(Ui.button(x[0], x[1], 460))
 	b.position.y = 1080 - 40 - 8 * 70
 	var info := Ui.label("$%s     %s tour points" % [Ui.commas(Save.data.cash), Ui.commas(Save.points())], 34, Ui.SNOW, "semi"); var tag := Ui.panel(Ui.PANEL, 12); tag.add_child(info); _page.add_child(tag)
 	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN; tag.grow_vertical = Control.GROW_DIRECTION_BEGIN; tag.offset_right = -80; tag.offset_bottom = -44
@@ -152,7 +152,10 @@ func talk(lines: Array, done: Callable) -> void:
 	_face = Portrait.new(); _face.custom_minimum_size = Vector2(280, 280); h.add_child(_face)
 	var v := Ui.col(4); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(v)
 	_speaker = Ui.label("", 40, Ui.SUN, "bold"); _role = Ui.label("", 24, Ui.DIM, "med"); _line = Ui.wrap("", 38, Ui.SNOW, 0, "text_m"); _line.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _line.custom_minimum_size.y = 120
-	v.add_child(_speaker); v.add_child(_role); v.add_child(Ui.gap(6)); v.add_child(_line); v.add_child(Ui.label("Enter: next     Esc: skip", 22, Ui.DIM, "med"))
+	v.add_child(_speaker); v.add_child(_role); v.add_child(Ui.gap(6)); v.add_child(_line); v.add_child(Ui.label("Tap: next" if Ui.touch else "Enter: next     Esc: skip", 22, Ui.DIM, "med"))
+	if Ui.touch:
+		var skip := Ui.button("Skip", func() -> void: _dialog_i = _dialog.size(); _dialog_next(), 150); skip.focus_mode = Control.FOCUS_NONE; skip.size_flags_vertical = Control.SIZE_SHRINK_END; h.add_child(skip)
+		_face.mouse_filter = Control.MOUSE_FILTER_PASS; p.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and _dialog: _dialog_next())
 	get_viewport().gui_release_focus.call_deferred()
 	_dialog = lines; _dialog_show()
 
@@ -268,7 +271,7 @@ func settings(back: Callable, tab := "Graphics") -> void:
 	match tab:
 		"Graphics":
 			v.add_child(_choice("Quality", S.PRESETS, S.preset, func(i: int) -> void: S.preset = i; S.tuned = true; S.apply(); S.store()))
-			v.add_child(_toggle("Full screen", S.fullscreen, put.call("fullscreen"))); v.add_child(_toggle("Vertical sync", S.vsync, put.call("vsync")))
+			if not Ui.touch: v.add_child(_toggle("Full screen", S.fullscreen, put.call("fullscreen"))); v.add_child(_toggle("Vertical sync", S.vsync, put.call("vsync")))
 			var caps := [0, 30, 60, 120, 144]; v.add_child(_choice("Frame rate limit", ["None", "30", "60", "120", "144"], maxi(caps.find(S.fps_cap), 0), func(i: int) -> void: S.fps_cap = caps[i]; S.apply(); S.store()))
 			v.add_child(_toggle("Automatic resolution", S.dynamic, func(x: bool) -> void: S.dynamic = x; S.apply(); S.store())); v.add_child(_toggle("Show frame rate", S.show_fps, put.call("show_fps")))
 			v.add_child(Ui.wrap("Automatic resolution lowers 3D detail for a moment when the frame rate drops. Tree, snow and shadow changes apply from the next run.", 22, Ui.DIM, 800))
@@ -282,6 +285,10 @@ func settings(back: Callable, tab := "Graphics") -> void:
 				if rb.text == "Erase career": rb.text = "Press again to erase"
 				else: Save.reset(); rb.text = "Career erased"; rb.disabled = true)
 			v.add_child(rb)
+		"Controls" when Ui.touch:
+			for x in [["Left thumb, sideways", "Steer, spin in the air"], ["Left thumb, up", "Tuck, front flip"], ["Left thumb, down", "Brake, back flip"], ["JUMP", "Hold, then release"], ["FLOW", "Spend Flow on speed"], ["MUTE, SAFETY, JAPAN, TAIL", "Grabs in the air"], ["VIEW, BACK", "Change camera, look back"]]:
+				var r := Ui.row(18); var l := Ui.label(x[0], 30, Ui.SNOW, "med"); l.custom_minimum_size.x = 420; r.add_child(l); r.add_child(Ui.label(x[1], 30, Ui.DIM, "med")); v.add_child(r)
+			v.add_child(Ui.wrap("The on-screen controls hide while you use a gamepad. Left stick steers, right trigger tucks, left trigger brakes, A jumps, X Y B and LB grab, RB uses Flow.", 22, Ui.DIM, 800))
 		"Controls":
 			for a: String in S.ACTIONS:
 				var r := Ui.row(18); var l := Ui.label(S.ACTIONS[a][0], 30, Ui.SNOW, "med"); l.custom_minimum_size.x = 420; r.add_child(l)

@@ -2,6 +2,7 @@ extends Node
 ## Plays the game as a person would: every action goes in as a key event, menus included.
 ## --probe=play|story  the opening of the season, with pause, restart and rebinding
 ## --probe=play|run|<event>  one event on the keyboard
+## --probe=play|touch|<event>  one event with fingers on the phone controls
 
 var fails := 0
 var _down := {}
@@ -65,6 +66,7 @@ func ski_until(cond: Callable) -> void:
 func begin(what: String, id: String) -> void:
 	Engine.time_scale = 6.0; Engine.max_physics_steps_per_frame = 64
 	if what == "story": await _story()
+	elif what == "touch": Ui.touch = true; await _touch(id)
 	else: await _run(id)
 	print("PLAY %s %s: %s" % [what, id, "all passed" if fails == 0 else "%d FAILED" % fails])
 	get_tree().quit(0 if fails == 0 else 1)
@@ -150,3 +152,56 @@ func _run(id: String) -> void:
 	var r := Game.run
 	print("RESULT %-28s time %.1f  medal %d  place %d  crashes %d  missed %d/%d  rings %d/%d  score %d  cash %d" % [id, r.me.done, Save.medal(id), r.place, r.me.sim.crashes, r.missed, r.course.gates.size(), r.rings_hit, r.course.rings.size(), r.me.sim.score, Save.data.cash])
 	check(r.me.done > 0.0, "reached the finish")
+
+
+# ---------------------------------------------------------------- fingers
+
+func finger(i: int, at: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = get_tree().root.get_final_transform() * at; e.pressed = on
+	Input.parse_input_event(e)
+
+
+func slide(i: int, at: Vector2) -> void:
+	var e := InputEventScreenDrag.new(); e.index = i; e.position = get_tree().root.get_final_transform() * at
+	Input.parse_input_event(e)
+
+
+func pad() -> Touch: return Game.run.hud.find_children("*", "Touch", true, false)[0]
+
+
+func press(action: String, on: bool) -> void:
+	if _down.get(action, false) == on: return
+	_down[action] = on
+	for b in pad().buttons(): if b[0] == action: finger(pad().buttons().find(b) + 1, b[2], on)
+
+
+func _touch(id: String) -> void:
+	Game.start(Catalog.event(id)); await until("run", func() -> bool: return Game.run != null and ready_now())
+	await get_tree().create_timer(0.7).timeout
+	finger(0, Vector2(900, 500), true); await frames(2); finger(0, Vector2(900, 500), false); await frames(2)
+	check(Game.run.phase == Run.Phase.COUNT, "a tap skips the fly-over")
+	await until("start", func() -> bool: return Game.run.phase == Run.Phase.RACE); await frames(2)
+	press("jump", true); await frames(3); press("pause", true); await frames(3); check(get_tree().paused and not pad().visible, "PAUSE pauses and hides the buttons")
+	press("pause", false); press("jump", false); Game.resume(); await frames(3); check(not Input.is_action_pressed("jump"), "a button held while pausing does not stick")
+	var v := Game.run.cam.view; press("camera", true); await frames(3); press("camera", false); check(Game.run.cam.view != v, "VIEW changes the camera")
+	press("look_back", true); await frames(3); check(Game.run.cam.back, "BACK looks back"); press("look_back", false); await frames(3); check(not Game.run.cam.back, "letting go looks ahead")
+	var joy := InputEventJoypadButton.new(); joy.button_index = JOY_BUTTON_MISC1; joy.pressed = true; Input.parse_input_event(joy); await frames(3); check(not pad().visible, "a gamepad hides the buttons")
+	finger(9, Vector2(960, 100), true); await frames(3); finger(9, Vector2(960, 100), false); check(pad().visible, "a touch brings them back")
+	for a in ["jump", "flow", "grab_1", "grab_2", "grab_3", "grab_4"]:
+		press(a, true); await frames(3); var on := Input.is_action_pressed(a); press(a, false); await frames(3)
+		check(on and not Input.is_action_pressed(a), "%s holds and lets go" % a)
+	for x in [["left", Vector2.LEFT], ["right", Vector2.RIGHT], ["tuck", Vector2.UP], ["brake", Vector2.DOWN]]:
+		finger(0, Vector2(300, 800), true); slide(0, Vector2(300, 800) + x[1] * Touch.RADIUS); await frames(3); var on := Input.is_action_pressed(x[0]); finger(0, Vector2(300, 800), false); await frames(3)
+		check(on and not Input.is_action_pressed(x[0]), "the stick does %s and lets go" % x[0])
+	var at := Vector2(300, 800); finger(0, at, true)
+	while Game.run.phase == Run.Phase.RACE:
+		var c := _pilot.think(Game.run.me.sim, get_physics_process_delta_time())
+		slide(0, at + Vector2(c.steer, c.pitch if Game.run.me.sim.state == SkiSim.State.AIR else (-0.9 if c.tuck else (0.9 if c.brake else 0.0))) * Touch.RADIUS)
+		press("jump", c.jump); press("flow", c.flow)
+		for i in 4: press("grab_%d" % (i + 1), c.grab == i + 1)
+		await get_tree().physics_frame
+	await frames(3)
+	check(Game.run.me.done > 0.0, "reached the finish")
+	check(not Input.is_action_pressed("left") and not Input.is_action_pressed("right") and not Input.is_action_pressed("jump"), "nothing stays pressed after the finish")
+	await until("results", func() -> bool: return Game.menu != null, 30.0)
+	check(Save.medal(id) >= 1, "a medal is possible by touch (%d)" % Save.medal(id))

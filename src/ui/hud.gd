@@ -29,7 +29,7 @@ func setup(r: Run) -> void:
 	run = r; layer = 5
 	_lens.set_anchors_preset(Control.PRESET_FULL_RECT); _lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lens.material = Models.shader_mat("lens", {noise_tex = Models.noise(), blur = Settings.q().blur}); add_child(_lens)
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.theme = Ui.theme(); add_child(_root)
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.theme = Ui.theme(); add_child(_root); Ui.inset(_root)
 
 	var res: Dictionary = Catalog.RESORTS[run.spec.resort]
 	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", Ui.box(Ui.PANEL, 0.14, 22, 3))
@@ -55,6 +55,7 @@ func setup(r: Run) -> void:
 	_hint_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _hint_box.grow_horizontal = Control.GROW_DIRECTION_BOTH; _hint_box.offset_top = 250; _hint_box.visible = false
 	for c in [_gauge, _bar]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.visible = false; _root.add_child(c)
 	_gauge.draw.connect(_draw_gauge); _bar.draw.connect(_draw_bar)
+	if Ui.touch: _root.add_child(Touch.new(r))
 	_fps = Ui.label("", 22, Ui.GREEN, "med"); _root.add_child(_fps); _fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); _fps.offset_left = -330; _fps.offset_top = 8
 
 
@@ -114,7 +115,7 @@ func _process(dt: float) -> void:
 
 
 func _draw_gauge() -> void:
-	var sim := run.me.sim; var c := _gauge.size - Vector2(210, 170); var v := _shown_speed
+	var sim := run.me.sim; var c := Vector2(_gauge.size.x - 290, 200) if Ui.touch else _gauge.size - Vector2(210, 170); var v := _shown_speed
 	var from := PI * 0.80; var to := PI * 2.20; var k := clampf(v / 42.0, 0.0, 1.0)
 	_gauge.draw_circle(c, 142, Color(0.03, 0.07, 0.13, 0.55), true, -1.0, true)
 	_gauge.draw_arc(c, 122, from, to, 48, Color(1, 1, 1, 0.16), 9.0, true)
@@ -134,7 +135,7 @@ func _mid(on: Control, f: Font, t: String, at: Vector2, size: int, color: Color)
 
 
 func _draw_bar() -> void:
-	var x := _bar.size.x - 66.0; var y0 := 90.0; var y1 := _bar.size.y - 400.0; var L := run.course.length
+	var x := _bar.size.x - 66.0; var y0 := 90.0; var y1 := _bar.size.y - (580.0 if Ui.touch else 400.0); var L := run.course.length
 	var at := func(s: float) -> Vector2: return Vector2(x, lerpf(y0, y1, clampf(s / L, 0.0, 1.0)))
 	_bar.draw_line(at.call(0.0), at.call(L), Color(0.02, 0.05, 0.1, 0.5), 10.0); _bar.draw_line(at.call(0.0), at.call(L), Color(1, 1, 1, 0.35), 4.0)
 	for g in run.course.gates: _bar.draw_line(at.call(g.s) - Vector2(7, 0), at.call(g.s) + Vector2(7, 0), Color(1, 1, 1, 0.45), 2.0)
