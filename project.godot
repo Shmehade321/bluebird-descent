@@ -33,6 +33,7 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [gui]
 common/auto_focus_strategy=1
@@ -40,13 +41,18 @@ common/auto_focus_strategy=1
 [physics]
 common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
+common/physics_jitter_fix.macos=2.0
+common/physics_jitter_fix.ios=2.0
 
 [rendering]
+
+gl_compatibility/driver.macos="opengl3_angle"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=1
 textures/default_filters/anisotropic_filtering_level=2
 environment/defaults/default_clear_color=Color(0.043, 0.086, 0.157, 1)
+textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=2048
 

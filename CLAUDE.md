@@ -20,4 +20,4 @@ Before every push, check with `git log --format='%an %ae %cn %ce %B' | grep -iE 
 
 ## Before a pull request
 
-Run `tests/run.sh` in Git Bash. Every check group must pass.
+Run `tests/run.sh` in Git Bash, or in Terminal on a Mac. Every check group must pass.

@@ -17,7 +17,7 @@ This covers:
 - everything in `assets/audio/`
 - everything in `assets/models/`, except the conifers named in part 4
 - `assets/textures/piste_marks.png` and `assets/textures/net.png`
-- the icon (`icon.svg`, `icon.ico`)
+- the icon (`icon.svg`, `icon_ios.svg`, `icon.ico`)
 - the pictures in `docs/images/`
 - the scripts that make this artwork: `tools/make_audio.py`, `tools/make_models.py`, `tools/make_snow.py` and `tools/make_trees.py`. The game and its build do not need them
 

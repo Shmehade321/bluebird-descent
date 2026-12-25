@@ -3,7 +3,7 @@
 How the game is built and why. What a player gets is in [PRODUCT.md](PRODUCT.md), and safety is in [SECURITY.md](SECURITY.md).
 
 ## Intent
-A single-player Windows skiing game set in one US winter season, with a story campaign, several
+A single-player skiing game for Windows, Mac, iPhone and iPad, set in one US winter season, with a story campaign, several
 disciplines, a distinctive look, and performance that holds on integrated graphics.
 
 ## Approaches considered
@@ -147,6 +147,14 @@ flowchart LR
 | ![Downhill on a clear day](images/downhill.jpg) | ![Slalom under cloud](images/slalom.jpg) | ![Slalom under floodlights](images/night-slalom.jpg) |
 | **Golden hour** | **Sunset** | **Aurora** |
 | ![Freeride at golden hour](images/freeride-ring.jpg) | ![Downhill at sunset](images/downhill-sunset.jpg) | ![Freeride under the aurora](images/aurora.jpg) |
+
+## One game on every platform
+
+Windows, Mac and iOS run the same scripts, assets, renderer and physics. The medal times worked out on Windows and on an Apple chip are identical.
+
+- **Mac:** the app carries the same texture files as Windows (S3TC), so nothing is compressed a second time.
+- **iPhone and iPad:** textures use ETC2, which those chips can read. `src/ui/touch.gd` presses the same actions as a key or gamepad. Menus and the HUD keep clear of the notch, the speed dial moves up to make room for the right thumb, and Quit, Full screen and Vertical sync are left out.
+- Start the game on a computer with `-- --touch` to see the phone layout.
 
 ## Holding the frame rate
 

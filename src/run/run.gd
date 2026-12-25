@@ -103,7 +103,7 @@ func warm(on: bool) -> void:
 	if not on:
 		for n in _samples: n.queue_free()
 		_samples.clear()
-	elif _samples.is_empty(): _sample(mountain, {})
+	elif _samples.is_empty(): _sample(mountain, {}); _samples.append(hud.warm())
 
 
 ## Puts a speck of every material and mesh kind on the mountain in front of the camera, so nothing compiles mid-run.

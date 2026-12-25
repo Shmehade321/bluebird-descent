@@ -6,6 +6,7 @@ var run: Run
 var showroom: Showroom
 var _veil: CanvasLayer
 var _tip: Label
+var pad := false                    # a gamepad was used last, not the screen
 var _busy := false
 var _spec: Dictionary
 var _first := false
@@ -33,9 +34,11 @@ func _first_run_preset() -> void:
 	var gpu := RenderingServer.get_video_adapter_name().to_lower()
 	var p := 1
 	for k in ["rtx", "radeon rx", "gtx 10", "gtx 16", "arc a", "arc b"]: if k in gpu: p = 2
-	for k in ["hd graphics", "uhd graphics", "vega 3", "geforce mx1", "gt 7", "llvmpipe", "basic render"]: if k in gpu: p = 0
+	for k in ["hd graphics", "uhd graphics", "vega 3", "geforce mx1", "gt 7", "llvmpipe", "basic render", "software renderer"]: if k in gpu: p = 0
+	if "apple m" in gpu and not OS.has_feature("mobile"): p = 2
 	if OS.get_processor_count() <= 4: p = mini(p, 1)
-	Settings.preset = p; Settings.tuned = true; Settings.apply(); Settings.store()
+	Settings.preset = p; Settings.tuned = true; Settings.apply()
+	if not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a == "--windowed" or a.begins_with("--probe=")): Settings.store()   # a test run must not leave its window size to the player
 
 
 func _make_veil() -> void:
@@ -123,5 +126,11 @@ func resume() -> void:
 	get_tree().paused = false
 
 
+## Whether the player last used a gamepad or the screen. A connected gamepad alone does not count: iOS can report one nobody is holding.
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch: pad = false
+	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5): pad = true
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and run and not menu and not _busy and not run.autoplay and run.phase in [Run.Phase.COUNT, Run.Phase.RACE]: pause()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and run and not menu and not _busy and not run.autoplay and run.phase in [Run.Phase.COUNT, Run.Phase.RACE]: pause()

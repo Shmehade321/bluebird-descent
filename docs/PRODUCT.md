@@ -6,7 +6,7 @@ What the game is, who it is for, and what a player can do in it. How it is built
 
 ## In one paragraph
 
-Bluebird Descent is a single-player skiing game for Windows, set over one American winter. Wren Halloran has a wildcard entry to the American Winter Tour and one season to win enough to save the family ski hill in Colorado. The tour crosses six fictional resorts in six states, in seven disciplines, and ends back home.
+Bluebird Descent is a single-player skiing game for Windows, Mac, iPhone and iPad, set over one American winter. Wren Halloran has a wildcard entry to the American Winter Tour and one season to win enough to save the family ski hill in Colorado. The tour crosses six fictional resorts in six states, in seven disciplines, and ends back home.
 
 ## Who it is for
 
@@ -133,9 +133,9 @@ For comfort and access: gates can be orange and purple instead of red and blue, 
 
 ## What it needs
 
-- 64-bit Windows and a graphics chip with OpenGL 3.3.
+- 64-bit Windows and a graphics chip with OpenGL 3.3, a Mac with macOS 10.15 or later (11 on Apple chips), or an iPhone or iPad with iOS 15 or later.
 - About 190 MB of disk space. No installer, account or internet connection.
-- Tested on one laptop, on its Intel Iris Xe and its RTX 3050. Measured frame rates are in the [README](../README.md#performance). Other hardware has not been tested.
+- Tested on one Windows laptop, on its Intel Iris Xe and its RTX 3050, on an M4 Max Mac and on an iPhone 15 Pro Max. Measured frame rates are in the [README](../README.md#performance). Other hardware has not been tested.
 
 ## Left out on purpose
 

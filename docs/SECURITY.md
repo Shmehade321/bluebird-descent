@@ -82,6 +82,8 @@ Get-FileHash build\game\BluebirdDescent.exe, .tools\godot\editor_data\export_tem
 
 The two hashes must be equal. Do not turn off your antivirus to run the game.
 
+- The built Mac app is signed only for the computer that made it and is **not notarized by Apple**, so another Mac may refuse to open it.
+- The iOS project holds no Apple team ID. `tools/build.sh` reads it from the `TEAM` variable.
 - The built game also contains the project's test scripts. They run only when the game is started with a `--probe=` option.
 
 ## Protecting the repository
