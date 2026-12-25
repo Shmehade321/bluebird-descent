@@ -128,7 +128,10 @@ func _smooth(id: String, out: String) -> void:
 		if a.begins_with("--jitterfix="): Engine.physics_jitter_fix = float(a.trim_prefix("--jitterfix="))
 	var hz := DisplayServer.screen_get_refresh_rate(); hz = hz if hz > 1.0 else 60.0
 	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
-	var ticks := float(Engine.physics_ticks_per_second); var log := PackedStringArray(["phase,ms,shown_ms,scale,cpu_ms,gpu_ms"])
+	var ticks := float(Engine.physics_ticks_per_second); var log := PackedStringArray(["phase,ms,shown_ms,scale,cpu_ms,gpu_ms,game_ms,draw_ms"])
+	var mark := [0, 0, 0]          # when the frame began, when the game had finished with it, when it was drawn
+	RenderingServer.frame_pre_draw.connect(func() -> void: mark[1] = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: mark[2] = Time.get_ticks_usec())
 	var n := 0; var late := 0; var hitch := 0; var err := 0.0; var worst := 0.0; var early := 0.0; var lo := 1.0; var sum := 0.0; var moves := 0; var total := 0.0; var cpu := 0.0; var gpu := 0.0
 	var last := Time.get_ticks_usec(); var shown := Engine.get_physics_frames() + Engine.get_physics_interpolation_fraction(); var scale := Settings.res_scale
 	while Game.run and Game.run.time < secs and Game.run.phase <= Run.Phase.RACE:
@@ -137,7 +140,7 @@ func _smooth(id: String, out: String) -> void:
 		var now := Time.get_ticks_usec(); var ms := (now - last) / 1000.0; last = now
 		var s := Engine.get_physics_frames() + Engine.get_physics_interpolation_fraction(); var step := (s - shown) * 1000.0 / ticks; shown = s
 		var c := RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp)
-		log.append("%d,%.2f,%.2f,%.2f,%.2f,%.2f" % [Game.run.phase, ms, step, Settings.res_scale, c, g])
+		log.append("%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f" % [Game.run.phase, ms, step, Settings.res_scale, c, g, (mark[1] - mark[0]) / 1000.0, (mark[2] - mark[1]) / 1000.0]); mark[0] = now
 		if Game.run.phase != Run.Phase.RACE: early = maxf(early, ms); continue
 		var want := maxf(roundf(ms * hz / 1000.0), 1.0) * 1000.0 / hz
 		n += 1; total += ms; worst = maxf(worst, ms); err += (step - want) * (step - want); late += int(ms > 1500.0 / hz); hitch += int(ms > 50.0); cpu += c; gpu += g

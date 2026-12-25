@@ -84,6 +84,15 @@ func trick(e: Dictionary) -> void:
 	_trick.modulate = Color.WHITE if e.clean else Color(1, 0.75, 0.6); _trick_t = 2.0
 
 
+## Draws every letter a race can show while the loading screen is still up. The first use of a large letter costs a visible stutter.
+func warm() -> Control:
+	var box := Control.new(); var caps := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 +-,.:/%!'"
+	for a: Array in [[260, "head", "0123456789GO!FINISH", true], [74, "head", caps, true], [38, "bold", caps, true], [42, "bold", caps, true], [72, "head", caps, false], [28, "semi", caps, false], [34, "semi", caps + caps.to_lower(), false]]:
+		var l := Ui.label(a[2], a[0], Ui.SNOW, a[1]); box.add_child(l)
+		if a[3]: _shadow(l)
+	add_child(box); return box
+
+
 func hint(t: String) -> void:
 	_hint.text = t; _hint_box.visible = t != ""
 
