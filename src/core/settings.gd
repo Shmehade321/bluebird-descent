@@ -5,10 +5,10 @@ signal changed
 var path := "user://settings.cfg"
 const PRESETS := ["Low", "Medium", "High", "Ultra"]
 const Q := [
-	{shadow = 0, shadow_dist = 0.0, msaa = 0, ssao = false, glow = false, trees = 0.62, flakes = 350, spray = 60, blur = false, scale = 0.80, lod = 3.0},
-	{shadow = 1024, shadow_dist = 55.0, msaa = 0, ssao = false, glow = true, trees = 0.85, flakes = 700, spray = 120, blur = false, scale = 1.0, lod = 2.0},
-	{shadow = 2048, shadow_dist = 110.0, msaa = 1, ssao = false, glow = true, trees = 1.1, flakes = 1200, spray = 220, blur = true, scale = 1.0, lod = 1.2},
-	{shadow = 4096, shadow_dist = 190.0, msaa = 2, ssao = true, glow = true, trees = 1.7, flakes = 1800, spray = 320, blur = true, scale = 1.0, lod = 0.8},
+	{shadow = 0, shadow_dist = 0.0, msaa = 0, ssao = false, glow = false, trees = 0.62, flakes = 350, spray = 110, blur = false, scale = 0.80, lod = 3.0},
+	{shadow = 1024, shadow_dist = 55.0, msaa = 1, ssao = false, glow = true, trees = 0.85, flakes = 700, spray = 240, blur = false, scale = 1.0, lod = 2.0},
+	{shadow = 2048, shadow_dist = 110.0, msaa = 2, ssao = false, glow = true, trees = 1.1, flakes = 1200, spray = 480, blur = true, scale = 1.0, lod = 1.2},
+	{shadow = 4096, shadow_dist = 190.0, msaa = 3, ssao = true, glow = true, trees = 1.7, flakes = 1800, spray = 800, blur = true, scale = 1.0, lod = 0.8},
 ]
 const ACTIONS := {
 	left = ["Steer left", KEY_A, KEY_LEFT], right = ["Steer right", KEY_D, KEY_RIGHT], tuck = ["Tuck / front flip", KEY_W, KEY_UP], brake = ["Brake / back flip", KEY_S, KEY_DOWN],

@@ -42,13 +42,14 @@ var _face := 0.0
 var _tumble := Vector3.ZERO
 
 
-static func make(outfit: Array, ski: Dictionary) -> SkierView:
+## `lite` uses the lighter body, for rivals and slow machines.
+static func make(outfit: Array, ski: Dictionary, lite := false) -> SkierView:
 	var v := SkierView.new()
-	v._setup(outfit, ski)
+	v._setup(outfit, ski, lite)
 	return v
 
 
-func _setup(outfit: Array, ski: Dictionary) -> void:
+func _setup(outfit: Array, ski: Dictionary, lite: bool) -> void:
 	skel = Skeleton3D.new()
 	for b: Array in Models.meta("skier").bones:
 		var i := skel.add_bone(b[0])
@@ -61,13 +62,13 @@ func _setup(outfit: Array, ski: Dictionary) -> void:
 	for q: Array in [["spine", "hips"], ["chest", "spine"], ["head", "chest"], ["thigh_l", "hips"], ["thigh_r", "hips"], ["arm_l", "chest"], ["arm_r", "chest"]]: _off[q[0]] = _rest[_id[q[0]]] - _rest[_id[q[1]]]
 	add_child(skel)
 	mat = Models.shader_mat("skier", {weave = load("res://assets/textures/terlenka_nor_gl.jpg")})
-	body = Models.node("skier", mat)
+	body = Models.node("skier_lo" if lite else "skier", mat)
 	skel.add_child(body)
 	var skin := skel.create_skin_from_rest_transforms()
 	body.skin = skin
 	body.skeleton = NodePath("..")
 	body.custom_aabb = AABB(Vector3(-1.5, -1, -1.5), Vector3(3, 3.4, 3))
-	ski_mat = Models.shader_mat("prop", {two_tone = true}); pole_mat = Models.shader_mat("prop", {use_tint = true})
+	ski_mat = Models.shader_mat("ski"); pole_mat = Models.shader_mat("prop", {use_tint = true})
 	for i in 2:
 		var s := Models.node("ski", ski_mat); add_child(s); skis.append(s)
 		var p := Models.node("pole", pole_mat); add_child(p); poles.append(p)
@@ -184,7 +185,7 @@ func pose() -> void:
 		var sg := -1.0 if i == 0 else 1.0
 		var n := "l" if i == 0 else "r"
 		var lead := -lean * sg * 0.09                                  # inside ski leads
-		var foot := Vector3(sg * (stance + plow * 0.12), 0.0, lead)
+		var foot := Vector3(sg * (stance + plow * 0.12), 0.016 + absf(sin(a)) * 0.022, lead)
 		var toe_in := sg * plow * 0.34
 		var ski_b := Basis(Vector3.UP, toe_in) * Basis(Vector3.FORWARD, a * 1.02 - sg * plow * 0.30)
 		if air > 0.01:                                               # legs draw up, and cross slightly for a grab

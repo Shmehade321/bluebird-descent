@@ -83,12 +83,12 @@ static func node(name: String, mat: Material = null) -> MeshInstance3D:
 static func multi(name: String, xf: Array[Transform3D], mat: Material = null, custom := PackedColorArray()) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = custom.size() > 0
+	mm.use_custom_data = custom.size() > 0; mm.use_colors = mm.use_custom_data
 	mm.mesh = mesh(name)
 	mm.instance_count = xf.size()
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
-		if custom.size(): mm.set_instance_custom_data(i, custom[i])
+		if custom.size(): mm.set_instance_custom_data(i, custom[i]); mm.set_instance_color(i, Color.WHITE)
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = mat if mat else prop()

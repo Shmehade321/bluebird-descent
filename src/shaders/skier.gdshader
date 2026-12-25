@@ -6,6 +6,7 @@ uniform vec3 pal[12] : source_color;
 uniform sampler2D weave : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 lamp = vec3(0.0);
 uniform float fade = 1.0;
+uniform float fill = 0.0;
 varying flat int region;
 varying vec3 rest;
 varying vec3 rest_n;
@@ -76,5 +77,5 @@ void fragment() {
 	}
 	if (!FRONT_FACING) n = -n;
 	NORMAL = n;
-	EMISSION = c * lamp;
+	EMISSION = c * (lamp + fill);
 }

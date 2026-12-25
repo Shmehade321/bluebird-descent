@@ -27,7 +27,7 @@ func follow(sim: SkiSim, at: Vector3, dt: float) -> void:
 	var flat := Vector3(sim.vel.x, 0, sim.vel.z)
 	var want := flat.normalized() if flat.length() > 2.0 else SkiSim.dir(sim.yaw)
 	_dir = _dir.slerp(want, 1.0 - exp(-4.2 * dt)).normalized() if _dir.dot(want) > -0.98 else want
-	fov = lerpf(fov, 60.0 + 24.0 * fast * Settings.fov_scale + (5.0 if sim.flowing else 0.0), 1.0 - exp(-4.0 * dt))
+	fov = lerpf(fov, 58.0 + 20.0 * fast * Settings.fov_scale + (5.0 if sim.flowing else 0.0), 1.0 - exp(-4.0 * dt))
 	shake = maxf(0.0, shake - dt * 1.7)
 	var amp := (shake * shake * 0.35 + fast * fast * 0.018) * Settings.shake
 	var j := Vector3(sin(_t * 47.0), sin(_t * 61.0 + 2.0), 0) * amp
@@ -42,8 +42,8 @@ func follow(sim: SkiSim, at: Vector3, dt: float) -> void:
 		rotate_object_local(Vector3.FORWARD, _roll)
 		return
 	var far := 1.55 if view == View.FAR else 1.0
-	var dist := lerpf(4.3, 6.3, fast) * far + (1.6 if sim.state == SkiSim.State.AIR else 0.0)
-	var up := lerpf(1.75, 2.0, fast) * far
+	var dist := lerpf(3.8, 5.3, fast) * far + (1.6 if sim.state == SkiSim.State.AIR else 0.0)
+	var up := lerpf(1.60, 1.80, fast) * far
 	var fall := clampf(-sim.vel.y / maxf(v, 4.0), -0.2, 0.75)
 	var goal := at - _dir * dist + Vector3.UP * (up + fall * dist * 0.72)
 	goal.y = maxf(goal.y, course.height(goal.x, goal.z) + 1.15)

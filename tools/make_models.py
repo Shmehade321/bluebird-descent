@@ -110,49 +110,16 @@ def make_pole():
 
 
 # ------------------------------------------------------------------ nature
-def make_conifer(name, h, rad, whorls, per, seed, start=.10):
-    r = np.random.default_rng(seed); m = Mesh(); bark = V(.24, .17, .13, 0)
-    m.tube((0, -.6, 0), (0, h * .93, 0), .022 * h + .05, .02, bark, 6, False)
-    for w in range(whorls):
-        u = w / (whorls - 1); y = h * (start + (1 - start) * u ** .88 * .97)
-        R = rad * (1 - u) ** .82 * r.uniform(.9, 1.1) + .10; n = max(4, int(round(per * (1 - .55 * u))))
-        off = r.uniform(0, 6.28)
-        for i in range(n):
-            a = off + i / n * 2 * np.pi + r.uniform(-.22, .22); L = R * r.uniform(.78, 1.12)
-            d = V(np.cos(a), 0, np.sin(a)); s = V(-d[2], 0, d[0]); wd = L * r.uniform(.30, .40)
-            drop = L * r.uniform(.34, .52); y0 = y + r.uniform(-.1, .1) * h / whorls
-            c0 = V(0, y0, 0); c1 = d * L * .55 + V(0, y0 - drop * .38, 0); c2 = d * L + V(0, y0 - drop, 0)
-            P = np.array([c0, c1 + s * wd - V(0, .16 * L, 0), c1 + V(0, .05 * L, 0), c1 - s * wd - V(0, .16 * L, 0), c2])
-            nn = unit(np.array([V(0, 1, 0) + d * .2, d * .35 + s * .75 + V(0, .75, 0), d * .35 + V(0, 1, 0), d * .35 - s * .75 + V(0, .75, 0), d + V(0, .55, 0)]))
-            hue = r.uniform(.8, 1.15); dark = V(.055, .125, .085) * hue; tip = V(.12, .25, .16) * hue
-            sn = r.uniform(.55, 1.0)
-            col = np.array([[*(dark * .55), .1], [*tip, .75], [*(dark + .02), .5], [*tip, .75], [*(tip * 1.1), 1.0]])
-            col[:, 3] = np.array([.05, .6, .35, .6, 1.0]) * (.35 + .65 * u)
-            m.add(P, nn, col, [[0, 1, 2], [0, 2, 3], [1, 4, 2], [2, 4, 3]])
-    m.save(name, meta={"height": h, "radius": rad})
-
-def make_conifer_lod(name, h, rad, tiers, sides, seed):
-    r = np.random.default_rng(seed); m = Mesh()
-    if sides > 4: m.tube((0, -.6, 0), (0, h * .2, 0), .022 * h + .05, .03 * h, V(.24, .17, .13, 0), 4, False)
-    for t in range(tiers):
-        u = t / tiers; y0 = h * (.07 + .93 * u); y1 = min(h, y0 + h * 1.55 / tiers); R = rad * (1 - u) ** .85 * 1.02 + .06
-        a = np.arange(sides) / sides * 2 * np.pi + r.uniform(0, 3); rr = R * np.where(np.arange(sides) % 2, .70, 1.0) if sides > 4 else np.full(sides, R * .92)
-        ring = np.stack([np.cos(a) * rr, np.full(sides, y0 - .10 * R), np.sin(a) * rr], 1)
-        P = np.vstack([ring, [[0, y1, 0]]]); N = np.vstack([unit(ring * V(1, 0, 1)) * .8 + V(0, .6, 0), [[0, 1, 0]]])
-        c = np.vstack([np.tile(V(.115, .235, .15, .5 * (.35 + .65 * u)), (sides, 1)), [[.05, .11, .075, .2]]])
-        m.add(P, unit(N), c, [[i, (i + 1) % sides, sides] for i in range(sides)])
-    m.save(name)
-
 def make_aspen(name, h, seed, detail):
-    r = np.random.default_rng(seed); m = Mesh(); bark = V(.80, .78, .72, 0); twig = V(.42, .36, .32, .5)
+    r = np.random.default_rng(seed); m = Mesh(); bark = V(.50, .49, .45, 0); twig = V(.17, .145, .13, .5)
     m.tube((0, -.5, 0), (.12, h * .55, .05), .13, .09, bark, 6 if detail else 3, False); m.tube((.12, h * .55, .05), (.0, h, .1), .09, .012, bark, 5 if detail else 3, False)
-    for i in range(20 if detail else 7):
+    for i in range(34 if detail else 12):
         u = r.uniform(.34, .95); a = r.uniform(0, 6.28); L = h * .27 * (1.1 - u) + .35
         b = V(.1, h * u, .05); e = b + V(np.cos(a) * L * .7, L * .85, np.sin(a) * L * .7)
         m.tube(b, e, .035 * (1.2 - u), .006, twig, 3, False)
         if detail:
-            for k in range(2):
-                q = b + (e - b) * r.uniform(.4, .8); a2 = a + r.uniform(-1.1, 1.1)
+            for k in range(4):
+                q = b + (e - b) * r.uniform(.4, .8); a2 = a + r.uniform(-1.4, 1.4)
                 m.tube(q, q + V(np.cos(a2) * L * .3, L * .4, np.sin(a2) * L * .3), .012, .003, twig, 3, False)
     m.save(name)
 
@@ -175,10 +142,15 @@ SNOW, WOOD, DARK, GLOW = V(.93, .96, 1, 0), V(.36, .21, .13, 0), V(.12, .12, .14
 def gable(m, x, y, z, w, h, d, col, snow=True):                      # ridge runs along z
     hw = w / 2
     for sx in (-1, 1):
-        a, b = V(x + sx * hw, y, z - d / 2), V(x, y + h, z - d / 2); dz = V(0, 0, d); up = V(0, .28 if snow else .08, 0)
-        m.quad(a + up, a + up + dz, b + up + dz, b + up, SNOW if snow else col) if sx < 0 else m.quad(a + up, b + up, b + up + dz, a + up + dz, SNOW if snow else col)
-        m.quad(a, a + dz, a + dz + up, a + up, SNOW if snow else col); m.quad(a, a + up, b + up, b, SNOW if snow else col); m.quad(a + dz, b + dz, b + dz + up, a + dz + up, SNOW if snow else col)
+        a, b = V(x + sx * hw, y, z - d / 2), V(x, y + h, z - d / 2); dz = V(0, 0, d); up = V(0, .10, 0)
+        for q in ((a + up, a + up + dz, b + up + dz, b + up), (a, a + dz, a + dz + up, a + up), (a, a + up, b + up, b), (a + dz, b + dz, b + dz + up, a + dz + up)): m.quad(*q, V(*(col[:3] * .8), 0))
         m.quad(a, b, b + dz, a + dz, V(*(col[:3] * .6), 0))
+        if snow:                                                     # a settled blanket with rolled edges
+            nu, nv = 12, 14; r = np.random.default_rng(int(abs(x * 7 + z * 3 + w * 11)) + (sx > 0)); u = np.linspace(0, 1.02, nu + 1); t = np.linspace(0, 1, nv + 1); U, T = np.meshgrid(u, t, indexing="ij")
+            thick = .46 * np.clip(1 - np.clip(U, 0, 1.02) ** 7 * .96, .02, 1) ** .5 * np.clip(1 - np.abs(2 * T - 1) ** 12, .0, 1) ** .5 * (1 + .16 * np.sin(T * 9 + r.uniform(0, 6)) * np.sin(U * 5 + r.uniform(0, 6)))
+            P = b + (a - b) * U[..., None] + dz * T[..., None] + up + V(sx * .25, 1, 0) * thick[..., None]; P[0, :, 0] = x
+            g = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); g *= np.sign(g[..., 1:2] + 1e-9); k = nv + 1
+            m.add(P.reshape(-1, 3), unit(g.reshape(-1, 3)), SNOW, [f for i in range(nu) for j in range(nv) for f in ([i * k + j, i * k + j + 1, (i + 1) * k + j], [i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j])])
 def wall_tri(m, x, y, z, w, h, col, sg):
     m.add([(x - w / 2, y, z), (x + w / 2, y, z), (x, y + h, z)], V(0, 0, sg), col, [[0, 1, 2]])
 
@@ -232,22 +204,20 @@ def make_props():
     for y in (12.55, 13.4):
         for z in (-.8, 0, .8): m.box((-.52, y, z), (.06, .6, .62), V(1, .96, .85, 1))
     m.save("floodlight")
-    m = Mesh()                                                       # safety net panel, 8 m along z
-    for z in (-4, 0): m.tube((0, -.8, z), (0, 1.9, z), .035, .035, V(.85, .87, .9, 0), 5)
-    for i in range(9): m.box((0, .15 + i * .2, 0), (.025, .03, 8), V(.90, .20, .12, 0))
-    for i in range(16): m.box((0, .95, -4 + i * .5), (.025, 1.7, .03), V(.90, .20, .12, 0))
-    m.save("net")
+    m = Mesh()                                                       # safety net posts, one 8 m panel along z
+    for z in (-4, 0): m.tube((0, -.8, z), (0, 2.02, z), .024, .020, V(.80, .16, .08, 0), 7)
+    m.save("net_posts")
+    z = np.linspace(-4, 4, 17); sag = .07 * np.abs(np.sin((z + 4) / 4 * np.pi)); belly = .05 * np.sin((z + 4) / 4 * np.pi) ** 2; P, U = [], []
+    for k, t in enumerate(np.linspace(0, 1, 4)): P += [(b * np.sin(t * np.pi), .06 + 1.86 * t - q * t, zz) for zz, q, b in zip(z, sag, belly)]; U += [(zz * 1.0, t) for zz in z]
+    P, U = np.array(P, float), np.array(U, float); F = np.array([f for k in range(3) for i in range(16) for f in ([k * 17 + i, k * 17 + i + 1, k * 17 + 17 + i], [k * 17 + i + 1, k * 17 + 18 + i, k * 17 + 17 + i])])
+    write("net", P, np.tile(V(1, 0, 0), (len(P), 1)), np.tile(V(1, 1, 1, 1), (len(P), 1)), F, uv=U)
     m = Mesh()                                                       # sponsor banner, 6 m along x
     m.box((0, .65, 0), (6, 1.1, .10), V(1, 1, 1, .0)); m.box((0, .65, .055), (5.7, .22, .02), V(.95, .96, .98, 0)); m.box((0, .65, -.055), (5.7, .22, .02), V(.95, .96, .98, 0))
     for x in (-2.9, 2.9): m.tube((x, -.6, 0), (x, 1.3, 0), .05, .05, DARK, 5)
     m.save("banner")
     m = Mesh(); m.tube((0, -.5, 0), (0, 1.9, 0), .017, .014, V(1, 1, 1, 1), 6); m.save("gate_pole")
     m = Mesh()                                                       # GS panel, 0.75 m wide
-    z = np.linspace(-.375, .375, 5); P = np.array([(x, y, 0) for y in (.95, 1.62) for x in z]); m.add(P, V(0, 0, 1), V(1, 1, 1, 1), [[i, i + 1, 5 + i] for i in range(4)] + [[i + 1, 6 + i, 5 + i] for i in range(4)]); m.save("gate_flag")
-    m = Mesh()                                                       # spectator, coat tinted per instance through white
-    m.tube((0, 0, 0), (0, .85, 0), .13, .17, V(.14, .16, .22, 0), 6); m.tube((0, .8, 0), (0, 1.42, 0), .23, .19, V(1, 1, 1, .5), 7); m.blob((0, 1.60, 0), (.115, .14, .12), V(.85, .64, .52, 0)); m.blob((0, 1.70, .01), (.135, .09, .135), V(1, 1, 1, .5))
-    for sx in (-1, 1): m.tube((sx * .21, 1.36, 0), (sx * .42, 1.72, -.10), .065, .05, V(1, 1, 1, .5), 5)
-    m.save("fan")
+    z = np.linspace(-.375, .375, 5); P = np.array([(x, y, .035 * np.sin(x * 17) * (1.62 - y) / .67) for y in (.95, 1.62) for x in z]); m.add(P, V(0, 0, 1), V(1, 1, 1, 1), [[i, i + 1, 5 + i] for i in range(4)] + [[i + 1, 6 + i, 5 + i] for i in range(4)]); m.save("gate_flag")
     m = Mesh()                                                       # rail, 12 m along z, top at y=0
     m.tube((0, -.05, -6), (0, -.05, 6), .06, .06, V(.95, .75, .12, 0), 8)
     for z in (-5, -1.7, 1.7, 5): m.tube((0, -2.4, z), (0, -.06, z), .05, .05, V(.35, .38, .42, 0), 6)
@@ -257,8 +227,8 @@ def make_props():
     for x in (-1.65, 1.65): m.box((x, .55, 0), (.95, 1.1, 5.0), DARK)
     m.box((0, .7, -3.3), (4.6, 1.1, .25), red); m.box((0, .5, 3.2), (4.4, .7, 1.2), V(.3, .32, .36, 0)); m.box((.7, 3.1, -1.2), (.3, .2, .2), GLOW); m.box((-.7, 3.1, -1.2), (.3, .2, .2), GLOW); m.save("groomer")
     m = Mesh()                                                       # freeride waypoint ring, unit radius
-    th = np.linspace(0, 2 * np.pi, 41); a = np.stack([np.cos(th), np.sin(th), 0 * th], 1)
-    P = np.vstack([a * .93, a]); m.add(P, V(0, 0, 1), V(1, 1, 1, 1), [[i, i + 1, 41 + i] for i in range(40)] + [[i + 1, 42 + i, 41 + i] for i in range(40)]); m.save("ring")
+    A, B = np.meshgrid(np.linspace(0, 1, 65), np.linspace(0, 1, 11), indexing="ij"); a, b = A.ravel() * 2 * np.pi, B.ravel() * 2 * np.pi; o = np.stack([np.cos(a), np.sin(a), 0 * a], 1); N = o * np.cos(b)[:, None] + V(0, 0, 1) * np.sin(b)[:, None]
+    write("ring", o * .965 + N * .035, N, np.ones((len(a), 4)), np.array([f for i in range(64) for j in range(10) for f in ([i * 11 + j, i * 11 + 11 + j, i * 11 + j + 1], [i * 11 + 11 + j, i * 11 + 12 + j, i * 11 + j + 1])]), uv=np.stack([A.ravel(), B.ravel()], 1))
     m = Mesh(); m.blob((0, 0, 0), 1, V(1, 1, 1, 1), 2); m.save("puff")
     m = Mesh()                                                       # covered bridge style barn
     m.box((0, 1.5, 0), (6, 5, 11), V(.55, .13, .11, 0)); gable(m, 0, 4, 0, 7.4, 3.2, 12, WOOD)

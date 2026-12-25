@@ -10,6 +10,7 @@ class Racer:
 	var bot: Bot
 	var view: SkierView
 	var spray: Spray
+	var trails: Array[Trail] = []
 	var name := ""
 	var color := Color.WHITE
 	var prev := Vector3.ZERO
@@ -46,6 +47,7 @@ var _trails: Array[Trail] = []
 var _done_count := 0
 var _splits: Array[float] = []
 var _ghost := {}
+var _samples: Array[Node] = []
 var _ghost_view: SkierView
 var _rec := PackedFloat32Array()
 var _rec_t := 0.0
@@ -79,6 +81,7 @@ func setup(p_spec: Dictionary, loaded: Course) -> void:
 			r.sim.stats = {grip = 1.12, glide = 1.08, air = 1.0, powder = 1.0}
 	for i in 2:
 		var t := Trail.new(); add_child(t); _trails.append(t)
+		if mountain.lamps.size(): t.lamp = mountain._lamp_at
 	if course.type == "avalanche":
 		avalanche = Avalanche.make(course); add_child(avalanche); avalanche.front = -46.0
 	_load_par()
@@ -97,16 +100,49 @@ func warm(on: bool) -> void:
 		if on:
 			for k in 2: _trails[i].add(me.sim.pos + Vector3(i * 0.4, 0.1, -1.0 - k), Vector3.UP, 0.1)
 		else: _trails[i].wipe()
+	if not on:
+		for n in _samples: n.queue_free()
+		_samples.clear()
+	elif _samples.is_empty(): _sample(mountain, {})
+
+
+## Puts a speck of every material and mesh kind on the mountain in front of the camera, so nothing compiles mid-run.
+func _sample(node: Node, seen: Dictionary) -> void:
+	for n in node.get_children():
+		_sample(n, seen)
+		var many := n as MultiMeshInstance3D; var one := n as MeshInstance3D
+		var mesh: Mesh = many.multimesh.mesh if many else (one.mesh if one else null)
+		if mesh == null or mesh.get_surface_count() == 0: continue
+		var g := n as GeometryInstance3D
+		var mat: Material = g.material_override if g.material_override else mesh.surface_get_material(0)
+		var sh: Variant = (mat as ShaderMaterial).shader if mat is ShaderMaterial else mat
+		var key := [sh, many != null, mesh.surface_get_format(0) if mesh is ArrayMesh else 0]
+		if seen.has(key): continue
+		seen[key] = true
+		var at := Transform3D(Basis().scaled(Vector3.ONE * 0.0005), Vector3(0, 0, -3.0))
+		var c: GeometryInstance3D
+		if many:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = many.multimesh.use_custom_data; mm.use_colors = many.multimesh.use_colors
+			mm.mesh = mesh; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D())
+			c = MultiMeshInstance3D.new(); c.multimesh = mm
+		else: c = MeshInstance3D.new(); c.mesh = mesh
+		c.material_override = mat; c.cast_shadow = g.cast_shadow; c.ignore_occlusion_culling = true; c.extra_cull_margin = 100.0
+		c.transform = at; cam.add_child(c); _samples.append(c)
 
 
 func _racer(p_name: String, color: Color, outfit: Array, ski: Dictionary, x: float, bot: Bot, spray: int) -> Racer:
 	var r := Racer.new()
 	r.name = p_name; r.color = color; r.bot = bot
 	r.sim = SkiSim.new(course, course.sample(course.center, 0.0) + x, 0.0)
-	r.view = SkierView.make(outfit, ski); add_child(r.view)
-	r.spray = Spray.make(spray, Color(0.96, 0.98, 1.0) if not flood.has("lamps") else Color(0.80, 0.80, 0.84)); add_child(r.spray)
+	r.view = SkierView.make(outfit, ski, bot != null or Settings.preset == 0); add_child(r.view)
+	r.spray = Spray.make(spray, Color(0.93, 0.965, 1.0) * float({"bluebird": 1.6, "morning": 1.45, "golden": 1.35, "sunset": 1.1, "overcast": 1.25, "storm": 1.0, "night": 0.75, "aurora": 0.42}[spec.sky])); add_child(r.spray)
+	if bot:
+		for i in 2:
+			var t := Trail.new(); add_child(t); r.trails.append(t)
+			if mountain.lamps.size(): t.lamp = mountain._lamp_at
 	r.prev = r.sim.pos
-	if flood.has("stars"): r.view.mat.set_shader_parameter("fill", 0.03)
+	if flood.has("stars"): r.view.mat.set_shader_parameter("fill", 0.16)
 	racers.append(r)
 	return r
 
@@ -136,7 +172,7 @@ func _load_ghost() -> void:
 	var g: Variant = FileAccess.open(_ghost_file(), FileAccess.READ).get_var()
 	if not (g is Dictionary and g.get("v") == 1 and g.get("len") == course.length): return
 	_ghost = g
-	_ghost_view = SkierView.make(["9fc4ff", "dbe9ff", "7fa8e8", "dbe9ff"], Catalog.SKIS[0]); add_child(_ghost_view)
+	_ghost_view = SkierView.make(["9fc4ff", "dbe9ff", "7fa8e8", "dbe9ff"], Catalog.SKIS[0], true); add_child(_ghost_view)
 	_ghost_view.mat.set_shader_parameter("fade", 0.34)
 	for n: MeshInstance3D in [_ghost_view.body] + _ghost_view.skis + _ghost_view.poles: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -363,7 +399,12 @@ func _process(dt: float) -> void:
 	if phase == Phase.RACE and me.sim.on_snow() and me.sim.state != SkiSim.State.CRASH:
 		for i in 2:
 			var q := me.view.track_point(i); q.y = course.height(q.x, q.z)
-			_trails[i].add(q, me.sim.normal, 0.045 + 0.10 * me.sim.skid)
+			_trails[i].add(q, me.sim.normal, 0.040 + 0.09 * me.sim.skid)
+	for r in racers:                                              # rivals close enough to follow leave tracks too
+		if r == me or r.trails.is_empty() or phase < Phase.RACE or not r.sim.on_snow() or r.sim.state == SkiSim.State.CRASH or absf(r.sim.s() - me.sim.s()) > 90.0: continue
+		for i in 2:
+			var q := r.view.track_point(i); q.y = course.height(q.x, q.z)
+			r.trails[i].add(q, r.sim.normal, 0.040 + 0.09 * r.sim.skid)
 	if flakes: flakes.set_motion(me.sim.vel if phase >= Phase.RACE else Vector3.ZERO)
 	_sound()
 

@@ -88,7 +88,11 @@ void fragment() {
 		vec2 rn = (texture(rock_nor, uv * s1).xy * 2.0 - 1.0) + (texture(rock_nor, uv * s1 * 0.23 + 0.37).xy * 2.0 - 1.0);
 		float lum = dot(r, vec3(0.33));
 		float hold = slope + (cav - 0.5) * 0.55 + (broad - 0.5) * 0.14 + rn.y * 0.10 - (lum - 0.35) * 0.10;
-		rock = 1.0 - smoothstep(0.735, 0.785, hold);
+		if (COLOR.g > 0.3) {                               // far faces: couloirs, ledges and dusted buttresses instead of flat patches
+			float m1 = texture(noise_tex, vec2(uv.x * 0.0060, uv.y * 0.0021)).r; float m2 = texture(noise_tex, vec2(uv.x * 0.0230, uv.y * 0.0110)).r; float m3 = texture(noise_tex, uv * vec2(0.031, 0.094)).r;
+			hold += ((m1 - 0.5) * 0.34 + (m2 - 0.5) * 0.30 + (m3 - 0.5) * 0.22) * COLOR.g;
+		}
+		rock = 1.0 - smoothstep(0.735 - 0.05 * COLOR.g, 0.785 + 0.03 * COLOR.g, hold);
 		vec3 rnw = normalize(n + (a.x > a.z ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0)) * 0.55);
 		alb = mix(alb, r * rock_tint, rock);
 		sn = normalize(mix(sn, rnw, rock));

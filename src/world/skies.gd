@@ -2,13 +2,13 @@ class_name Skies
 ## Light, sky and weather for each mood.
 
 const P := {
-	bluebird = {exp = 0.92, elev = 38.0, az = 38.0, sun = "fff0d6", energy = 1.18, ambient = "7fb0f2", amb = 0.50, top = "1a59b8", mid = "4f9fe6", low = "cfe6f7", fog = "b9d8f2", density = 0.00016, cover = 0.20, lit = "ffffff", dark = "d3e0ee", flakes = 0.0, pano = "bluebird", real = 47.9, gain = [0.9, 1.05, 1.15], bounce = "c9d6e6"},
+	bluebird = {exp = 1.02, elev = 38.0, az = 38.0, sun = "fff0d6", energy = 1.18, ambient = "7fb0f2", amb = 0.50, top = "1a59b8", mid = "4f9fe6", low = "cfe6f7", fog = "b9d8f2", density = 0.00010, cover = 0.20, lit = "ffffff", dark = "d3e0ee", flakes = 0.0, pano = "bluebird", real = 47.9, gain = [0.9, 1.05, 1.15], bounce = "c9d6e6"},
 	morning = {exp = 1.0, elev = 18.0, az = 62.0, sun = "ffd9a8", energy = 1.20, ambient = "7fa6e6", amb = 0.52, top = "2560b4", mid = "86b8e8", low = "ffe3c4", fog = "dcd9e2", density = 0.00024, cover = 0.30, lit = "fff1df", dark = "d5cbd8", flakes = 0.0, pano = "morning", real = 20.2, gain = [0.60, 0.62, 0.68], bounce = "cfc8c8"},
 	overcast = {exp = 0.97, elev = 40.0, az = -30.0, sun = "e8eef6", energy = 0.62, ambient = "a9bcd4", amb = 0.74, top = "8fa1b6", mid = "b3c1cf", low = "d5dde5", fog = "ccd6e0", density = 0.0011, cover = 0.86, lit = "dfe6ed", dark = "a6b4c3", flakes = 0.7, glow = 0.15, pano = "overcast", real = 22.5, gain = [2.3, 2.3, 2.35], bounce = "b4bcc6"},
-	golden = {exp = 0.98, elev = 17.0, az = -48.0, sun = "ffc27c", energy = 1.36, ambient = "8297da", amb = 0.52, top = "2c5fae", mid = "8fb2dc", low = "ffd09a", fog = "f0c9a4", density = 0.00020, cover = 0.32, lit = "ffe6c6", dark = "d9a08c", flakes = 0.0, pano = "golden", real = 19.1, gain = [0.72, 0.64, 0.60], bounce = "d8c4b0"},
-	sunset = {elev = 8.0, az = -34.0, sun = "ff9a5c", energy = 1.55, ambient = "8088cc", amb = 0.60, top = "27407f", mid = "a870a0", low = "ffa468", fog = "e39c86", density = 0.00022, cover = 0.42, lit = "ffb98a", dark = "8d5c86", flakes = 0.0, pano = "sunset", real = 6.1, gain = [0.95, 0.8, 0.8], bounce = "c09a98"},
+	golden = {exp = 0.98, elev = 17.0, az = -48.0, sun = "ffc27c", energy = 1.36, ambient = "8297da", amb = 0.52, top = "2c5fae", mid = "8fb2dc", low = "ffd09a", fog = "f0c9a4", density = 0.00020, cover = 0.32, lit = "ffe6c6", dark = "d9a08c", flakes = 0.0, pano = "golden", real = 19.1, gain = [0.55, 0.52, 0.52], bounce = "d8c4b0"},
+	sunset = {elev = 8.0, az = -34.0, sun = "ff9a5c", energy = 1.55, ambient = "8088cc", amb = 0.60, top = "27407f", mid = "a870a0", low = "ffa468", fog = "e39c86", density = 0.00022, cover = 0.42, lit = "ffb98a", dark = "8d5c86", flakes = 0.0, pano = "sunset", real = 6.1, gain = [0.62, 0.56, 0.60], bounce = "c09a98"},
 	night = {elev = 42.0, az = 25.0, sun = "8fb0ff", energy = 0.26, ambient = "3a4d80", amb = 0.44, top = "040a1c", mid = "0b1836", low = "1b2c52", fog = "131f40", density = 0.0010, cover = 0.34, lit = "26355c", dark = "101a36", flakes = 1.0, stars = 0.7, lamps = 1.0, glow = 0.35, bounce = "141c30"},
-	aurora = {elev = 28.0, az = -20.0, sun = "a9c8ff", energy = 0.62, ambient = "3f6796", amb = 0.72, top = "050d26", mid = "0f2a50", low = "2c5a78", fog = "1d3e5c", density = 0.00022, cover = 0.18, lit = "2f4a6c", dark = "16263f", flakes = 0.0, stars = 1.0, aurora = 1.0, glow = 0.4, bounce = "24405a"},
+	aurora = {elev = 28.0, az = -20.0, sun = "a9c8ff", energy = 0.62, ambient = "50687f", amb = 0.72, top = "050d26", mid = "0f2a50", low = "2c5a78", fog = "1d3e5c", density = 0.00022, cover = 0.18, lit = "2f4a6c", dark = "16263f", flakes = 0.0, stars = 1.0, aurora = 1.0, glow = 0.4, bounce = "24405a"},
 	storm = {exp = 0.95, elev = 32.0, az = 30.0, sun = "cfdcec", energy = 0.55, ambient = "8ea3bc", amb = 0.85, top = "5f7186", mid = "8798a9", low = "b3bfca", fog = "a9b7c4", density = 0.0030, cover = 0.95, lit = "a3b0bd", dark = "6a7887", flakes = 1.6, glow = 0.05, pano = "overcast", real = 22.5, gain = [1.5, 1.55, 1.6], bounce = "98a2ac"},
 }
 
@@ -53,7 +53,7 @@ static func apply(root: Node3D, mood: String) -> Dictionary:
 	env.glow_enabled = true
 	env.glow_intensity = 0.55; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.25
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.10; env.adjustment_saturation = 1.18
+	env.adjustment_contrast = 1.10; env.adjustment_saturation = 0.86 if d.has("stars") else 1.14
 	var we := WorldEnvironment.new()
 	we.name = "Env"; we.environment = env
 	root.add_child(we)

@@ -162,19 +162,17 @@ func _kickers() -> void:
 		var n := MeshInstance3D.new()
 		n.mesh = st.commit(); n.material_override = snow_mat
 		add_child(n)
-		# Blue dye marks the lip, as real parks do.
-		var dye := MeshInstance3D.new(); var im := ImmediateMesh.new()
-		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in nx * 2:
-			for q: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-				var x: float = k.wx - half + k.w * (i + q.x) / (nx * 2)
-				var s: float = k.s - 0.55 + q.y * 0.5
-				im.surface_add_vertex(course.point(x, s, 0.05))
-		im.surface_end()
-		var dm := StandardMaterial3D.new()
-		dm.albedo_color = Color(0.10, 0.38, 0.92, 0.75); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		dm.emission_enabled = true; dm.emission = Color(0.04, 0.16, 0.45)
-		dye.mesh = im; dye.material_override = dm; dye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Blue dye marks the lip, as real parks do. It lies in the plane of the last row of the jump.
+		var dv := PackedVector3Array(); var du := PackedVector2Array(); var dn := PackedVector3Array()
+		for i in nx + 1:
+			var p: Vector3 = pt.call(i, nz - 1); var q: Vector3 = pt.call(i, nz)
+			var long := p.distance_to(q)
+			for e: float in [minf(0.75, long) / long, 0.12 / long]:
+				dv.append(q.lerp(p, e)); du.append(Vector2(q.x, 0.0 if dv.size() % 2 else 1.0)); dn.append(Vector3(0, p.z - q.z, q.y - p.y).normalized())
+		var da := []; da.resize(Mesh.ARRAY_MAX)
+		da[Mesh.ARRAY_VERTEX] = dv; da[Mesh.ARRAY_TEX_UV] = du; da[Mesh.ARRAY_NORMAL] = dn
+		var dm := ArrayMesh.new(); dm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, da)
+		var dye := MeshInstance3D.new(); dye.mesh = dm; dye.material_override = Models.shared("dye", "dye", {noise_tex = Models.noise()}); dye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(dye)
 
 
@@ -301,6 +299,7 @@ func _forest() -> void:
 		if not cells.has(key): cells[key] = PackedInt32Array()
 		cells[key].append(i)
 	var r := RandomNumberGenerator.new(); r.seed = 4
+	var firs := {}                                                # per patch of hill: tree name -> places, so each patch is few draws
 	for key: Vector3i in cells:
 		var ids: PackedInt32Array = cells[key]
 		var kind := key.z
@@ -311,34 +310,38 @@ func _forest() -> void:
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * course.o_scale[i])
 			if kind < Course.Kind.ROCK_A: b = Basis(Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(), 0.05) * b
 			xf.append(Transform3D(b, course.o_pos[i] - org - Vector3(0, 0.12, 0)))
-		if kind >= Course.Kind.ROCK_A: _tree_layer(TREE_NAMES[kind], org, xf, 0.0, 700.0, _rock_mat(), true)
+		if kind >= Course.Kind.ROCK_A: _tree_layer(TREE_NAMES[kind], org, xf, 0.0, 420.0, _rock_mat(), true)
 		elif kind == Course.Kind.ASPEN:
 			_tree_layer("aspen_0", org, xf, 0.0, 95.0, Models.tree(), true); _tree_layer("aspen_1", org, xf, 95.0, 900.0, Models.tree(), false)
-		else: _firs(kind, org, xf, r)
+		else:
+			var at := Vector2i(key.x, key.y)
+			if not firs.has(at): firs[at] = {org = org, pick = {}}
+			_firs(kind, firs[at].pick, xf, r)
+	for at: Vector2i in firs:
+		for n: String in firs[at].pick:
+			_tree_layer(n + "_0", firs[at].org, firs[at].pick[n], 0.0, 62.0, Models.fir(n), true)
+			_tree_layer(n + "_1", firs[at].org, firs[at].pick[n], 62.0, 0.0, Models.far_tree(), false)
 	# Loose forest on the slopes beyond the playable area, down to where the mountains take over.
 	var tall: float = 1.0 if course.spec.resort != "alaska" else 0.12
 	var patch := FastNoiseLite.new(); patch.seed = 11; patch.frequency = 1.0 / 130.0
 	for sg: float in [-1.0, 1.0]:
 		for block in ceili((course.length + 700.0) / 260.0):
 			for belt in 2:
-				var xf: Array[Transform3D] = []; var mix: Array[Transform3D] = []
+				var xf: Array[Transform3D] = []
 				var org := Vector3(sg * (260.0 if belt == 0 else 520.0), 0, -(block * 260.0 - 60.0))
 				org.y = macro(org.x, -org.z)
-				for i in int((520 if belt == 0 else 700) * tall):
+				for i in int((520 if belt == 0 else 700) * tall * clampf(Settings.tree_range, 0.6, 1.0)):
 					var x := sg * (Course.HALF + 3.0 + (200.0 * r.randf() if belt == 0 else 200.0 + 420.0 * r.randf())); var s := -org.z + r.randf_range(-130.0, 130.0)
 					if patch.get_noise_2d(x, s) < -0.12: continue
 					var y := macro(x, s)
 					if absf(macro(x + 3.0, s) - y) > 3.2 or y > TREELINE[course.spec.resort] - _org_y + 120.0: continue
 					var t := Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.35)), Vector3(x, y - 0.5, -s) - org)
-					if r.randf() < 0.5: xf.append(t)
-					else: mix.append(t)
-				if xf.size(): _tree_layer("spruce_a_1", org, xf, 0.0, 0.0, Models.far_tree(), false)
-				if mix.size(): _tree_layer("spruce_b_1", org, mix, 0.0, 0.0, Models.far_tree(), false)
+					xf.append(t)
+				if xf.size(): _tree_layer("spruce_a_1" if (block + belt) % 2 else "spruce_b_1", org, xf, 0.0, 0.0, Models.far_tree(), false)
 
 
 ## Splits a patch of conifers between the scanned trees that suit it.
-func _firs(kind: int, org: Vector3, xf: Array[Transform3D], r: RandomNumberGenerator) -> void:
-	var pick := {}
+func _firs(kind: int, pick: Dictionary, xf: Array[Transform3D], r: RandomNumberGenerator) -> void:
 	for t in xf:
 		var n := "sapling_a"; var k := 1.0; var slim := r.randf_range(0.70, 0.92)
 		if kind == Course.Kind.SPRUCE: n = "spruce_a" if r.randf() < 0.55 else "spruce_b"
@@ -347,9 +350,6 @@ func _firs(kind: int, org: Vector3, xf: Array[Transform3D], r: RandomNumberGener
 			k = 0.95 if n == "pine_a" else 0.78
 		if not pick.has(n): pick[n] = [] as Array[Transform3D]
 		pick[n].append(Transform3D(t.basis.scaled(Vector3(k * slim, k, k * slim)), t.origin - Vector3(0, 0.25 if n != "sapling_a" else 0.1, 0)))
-	for n: String in pick:
-		_tree_layer(n + "_0", org, pick[n], 0.0, 62.0, Models.fir(n), true)
-		_tree_layer(n + "_1", org, pick[n], 62.0, 0.0, Models.far_tree(), false)
 
 
 func _rock_mat() -> ShaderMaterial:
@@ -371,11 +371,18 @@ func _tree_layer(mesh: String, org: Vector3, xf: Array[Transform3D], from: float
 const GATE_COLORS := [Color(0.90, 0.12, 0.10), Color(0.08, 0.30, 0.88)]
 
 func _place(name: String, x: float, s: float, yaw := 0.0, scale := 1.0, sink := 0.0) -> MeshInstance3D:
-	var n := Models.node(name)
+	var n := Models.node(name, _building() if name in ["lodge", "cabin", "barn"] else null)
 	n.position = course.point(x, s, -sink); n.rotation.y = yaw; n.scale = Vector3.ONE * scale
 	n.visibility_range_end = 900.0
 	add_child(n)
 	return n
+
+
+func _building() -> ShaderMaterial:
+	var t := "res://assets/textures/"
+	return Models.shared("building%d" % int(lamps.size() > 0), "building", {plank = load(t + "weathered_plank_siding_diffuse.jpg"), plank_n = load(t + "weathered_plank_siding_nor_gl.jpg"),
+		stone = load(t + "rustic_stone_wall_diffuse.jpg"), stone_n = load(t + "rustic_stone_wall_nor_gl.jpg"), snow_n = load(t + "snow_02_nor_gl.jpg"),
+		lit = 1.5 if lamps.size() else {"golden": 0.7, "storm": 0.6, "overcast": 0.35}.get(course.spec.sky, 0.08)})
 
 
 func _gates() -> void:
@@ -416,8 +423,8 @@ func hit_gate(i: int, side: int, push: float) -> void: _hits.append({n = gate_no
 
 func ring_done(i: int, got: bool) -> void:
 	var tw := create_tween().set_parallel()
-	tw.tween_property(ring_nodes[i], "scale", ring_nodes[i].scale * (2.4 if got else 0.5), 0.45).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: ring_nodes[i].material_override.set_shader_parameter("fade", v), 1.0, 0.0, 0.45)
+	tw.tween_property(ring_nodes[i], "scale", ring_nodes[i].scale * (1.25 if got else 0.8), 0.30).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: ring_nodes[i].material_override.set_shader_parameter("fade", v), 1.0, 0.0, 0.25)
 
 
 func _furniture() -> void:
@@ -441,9 +448,12 @@ func _furniture() -> void:
 			var c := Color.from_hsv(r.randf(), r.randf_range(0.45, 0.85), r.randf_range(0.5, 0.95)); c.a = r.randf()
 			cols.append(c)
 		for i in 15: _banner(c1 + sg * (w1 + 1.4), L - 20.0 + i * 6.3, PI * 0.5, i)
-	var crowd := Models.multi("fan", fans, Models.shared("fans", "prop", {instance_tint = true, lamp = Vector3.ONE * (0.4 if lamps.size() else 0.0)}), cols)
-	crowd.visibility_range_end = 380.0
-	add_child(crowd)
+	for k in 3:
+		var some: Array[Transform3D] = []; var tint := PackedColorArray()
+		for i in range(k, fans.size(), 3): some.append(fans[i]); tint.append(cols[i])
+		var crowd := Models.multi("fan_%d" % k, some, Models.shared("fans", "prop", {instance_tint = true, lamp = Vector3.ONE * (0.4 if lamps.size() else 0.0)}), tint)
+		crowd.visibility_range_end = 380.0
+		add_child(crowd)
 	var props: String = Catalog.RESORTS[course.spec.resort].props
 	_place("lodge", c1 + 4.0, L + 118.0, 0.0, 1.25, 0.6)
 	for i in 5:
@@ -456,17 +466,18 @@ func _furniture() -> void:
 			for sg: float in [-1.0, 1.0]:
 				var a := course.point(course.sample(course.center, s) + sg * (course.sample(course.half_w, s) + 2.6), s)
 				var b := course.point(course.sample(course.center, s + 8.0) + sg * (course.sample(course.half_w, s + 8.0) + 2.6), s + 8.0)
-				if fmod(s, 160.0) < 90.0: xf.append(Transform3D(Basis.looking_at((b - a).normalized()), (a + b) * 0.5))
+				if fmod(s, 160.0) < 90.0: xf.append(Transform3D(Basis((b - a).cross(Vector3.UP).normalized(), Vector3.UP, (a - b) / 8.0), (a + b) * 0.5))
 			s += 8.0
 		for i in ceili(xf.size() / 24.0):
 			var part: Array[Transform3D] = []
 			part.assign(xf.slice(i * 24, i * 24 + 24))
 			var org := part[0].origin
 			for k in part.size(): part[k].origin -= org
-			var n := Models.multi("net", part)
-			n.position = org; n.visibility_range_end = 260.0
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(n)
+			for kind: String in ["net", "net_posts"]:
+				var n := Models.multi(kind, part, Models.shared("net", "net", {cords = load("res://assets/textures/net.png")}) if kind == "net" else null)
+				n.position = org; n.visibility_range_end = 320.0
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(n)
 	for i in lamps.size():
 		var n := Models.node("floodlight")
 		n.position = lamps[i]; n.rotation.y = 0.0 if i % 2 == 0 else PI
