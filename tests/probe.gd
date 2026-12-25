@@ -3,14 +3,18 @@ extends Node
 
 var _out := ""
 var _cold: Array[Shader] = []
+var _wear: PackedStringArray = []       # outfit and skis for the shots
 
 func begin(arg: String) -> void:
 	Save.path = "user://probe_%s.json" % arg.md5_text().left(8); Save.data = Save.fresh(); Settings.path = Save.path.replace(".json", ".cfg"); Run.ghosts = Save.path.replace(".json", "_ghosts")
 	var p := arg.split("|")
 	match p[0]:
-		"shots": _shots(p[1], p[2], p[3])
+		"shots":
+			if p.size() > 4: _wear = p[4].split(",")
+			_shots(p[1], p[2], p[3])
 		"bench": _bench(p[1], p[2])
 		"pages": _pages(p[1])
+		"gallery": _gallery(p[1])
 		"seq": _seq(p[1], p[2], float(p[3]), int(p[4]))
 		"play", "unit":
 			var t: Node = load("res://tests/%s.gd" % p[0]).new(); add_child(t); t.begin(p[1], p[2] if p.size() > 2 else "")
@@ -25,14 +29,17 @@ func _go(id: String) -> void:
 	var spec := Catalog.event(id)
 	if spec.is_empty(): var q := id.split("-"); spec = Catalog.custom(q[0], q[1], int(q[2]))
 	Save.data.ski = "blue" if spec.type == "freeride" else "speed"
+	if _wear.size() == 2: Save.data.outfit = _wear[0]; Save.data.ski = _wear[1]
 	await Game.start(spec, true)
 
 
 ## Times are seconds of racing; "i2" means 2 seconds into the intro, "end" the results page.
+## "far:20", "helmet:20", "back:20" and "pause:20" change the view at that time. "air:20" waits for the first jump with a trick after it.
 func _shots(id: String, out: String, times: String) -> void:
 	_out = out
 	await _go(id)
-	for t in times.split(","):
+	for word in times.split(","):
+		var t := word.get_slice(":", word.get_slice_count(":") - 1); var how := word.get_slice(":", 0) if ":" in word else ""
 		if t.begins_with("i"): await get_tree().create_timer(maxf(float(t.substr(1)) - Game.run._t, 0.01)).timeout
 		elif t == "end":
 			if Game.run.phase == Run.Phase.INTRO: Game.run.start_countdown()
@@ -45,7 +52,19 @@ func _shots(id: String, out: String, times: String) -> void:
 				Engine.time_scale = 4.0 if Game.run.phase == Run.Phase.COUNT or Game.run.time < float(t) - 1.5 else 1.0
 				await get_tree().process_frame
 			Engine.time_scale = 1.0
-		await _snap("%s_%s" % [id, t])
+		match how:
+			"far", "helmet":
+				Game.run.cam.view = ChaseCam.View.FAR if how == "far" else ChaseCam.View.HELMET; Game.run.cam.snap(Game.run.me.sim, Game.run.me.sim.pos)
+				await get_tree().create_timer(0.8).timeout
+			"back": Input.action_press("look_back"); await get_tree().create_timer(0.2).timeout
+			"pause": Game.pause(); await get_tree().create_timer(0.4).timeout
+			"air":
+				var sim := Game.run.me.sim
+				while Game.menu == null and not (sim.state == SkiSim.State.AIR and sim.airtime > 0.45 and absf(sim.spin) + absf(sim.flip) > 100.0): await get_tree().process_frame
+		await _snap("%s_%s" % [id, word.replace(":", "")])
+		if how == "back": Input.action_release("look_back")
+		if how == "pause": Game.resume()
+		if how in ["far", "helmet"]: Game.run.cam.view = ChaseCam.View.CHASE; Game.run.cam.snap(Game.run.me.sim, Game.run.me.sim.pos)
 	get_tree().quit()
 
 
@@ -86,6 +105,27 @@ func _pages(out: String) -> void:
 	var m := Game.menu
 	for x in [["main", func() -> void: m.main()], ["season", func() -> void: m.season("vermont")], ["talk", func() -> void: m.briefing(Catalog.EVENTS[3])], ["free", func() -> void: m.free_ski()], ["locker", func() -> void: m.locker()], ["records", func() -> void: m.records()], ["settings", func() -> void: m.settings(m.main)], ["controls", func() -> void: m.settings(m.main, "Controls")], ["credits", func() -> void: m.credits()], ["ending", func() -> void: m.ending()]]:
 		x[1].call(); await get_tree().create_timer(1.6).timeout; await _snap("page_" + x[0])
+	get_tree().quit()
+
+
+## Every menu page for the README, with a career part way through the season.
+func _gallery(out: String) -> void:
+	_out = out
+	var best := {home_1 = 4150.0, home_2 = 64.8, vt_1 = 54.1, vt_2 = 77.9, vt_3 = 1.0, mi_1 = 5320.0, mi_2 = 51.6, mi_3 = 2.0, ut_1 = 6480.0}
+	Save.data.medals = {home_1 = 3, home_2 = 3, vt_1 = 2, vt_2 = 3, vt_3 = 3, mi_1 = 2, mi_2 = 1, mi_3 = 2, ut_1 = 3}; Save.data.best = best
+	Save.data.merge({cash = 6250, skis = ["rental", "edge", "twin", "fat"], outfits = ["home", "pine", "retro"], ski = "twin", stats = {runs = 41, crashes = 17, top = 34.4, air = 2.7, distance = 39800.0}}, true)
+	Game.to_menu("")
+	await get_tree().create_timer(4.0).timeout
+	var m := Game.menu
+	var pages := {main = m.main, season = m.season.bind("utah"), briefing = m.briefing.bind(Catalog.EVENTS[9]), free_ski = m.free_ski, records = m.records, credits = m.credits}
+	for t in ["Graphics", "Audio", "Gameplay", "Controls"]: pages["settings_" + t.to_lower()] = m.settings.bind(m.main, t)
+	for k: String in pages:
+		if k == "briefing": m.briefing(Catalog.EVENTS[9]); await get_tree().create_timer(2.6).timeout; await _snap("menu_story"); Save.data.seen[Catalog.EVENTS[9].id] = true
+		pages[k].call(); await get_tree().create_timer(1.6).timeout; await _snap("menu_" + k)
+	m.locker(); await get_tree().create_timer(3.0).timeout
+	for it: Dictionary in Catalog.SKIS + Catalog.OUTFITS:
+		for b: Button in m._page.find_children("*", "Button", true, false): if b.text == it.name: b.grab_focus()
+		await get_tree().create_timer(1.3).timeout; await _snap("locker_" + it.id)
 	get_tree().quit()
 
 
