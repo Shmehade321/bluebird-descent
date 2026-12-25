@@ -28,21 +28,20 @@ flowchart TB
         Save[Save]
         Settings[Settings]
         Sfx[Sfx]
-        Catalog[(Catalog<br/>events, story, gear)]
+        Catalog[Catalog<br/>events, gear]
     end
     subgraph sim["src/sim: rules, no rendering"]
         Course[Course<br/>generator]
-        SkiSim[SkiSim<br/>ski physics]
-        Tricks[Tricks]
+        SkiSim[SkiSim and Tricks<br/>ski physics, scoring]
         Bot[Bot]
     end
     subgraph run["src/run"]
-        Run[Run<br/>one event, start to result]
+        Run[Run: one event]
     end
     subgraph world["src/world: what you see"]
         Mountain[Mountain]
         Skier[SkierView]
-        Fx[Sky, spray, tracks,<br/>snowfall, camera]
+        Fx[Sky, snow, camera]
     end
     subgraph ui["src/ui"]
         Menu[Menu]
@@ -55,10 +54,9 @@ flowchart TB
     Course --> Run
     Run --> SkiSim
     Bot -->|same controls as a player| SkiSim
-    SkiSim --> Tricks
     Run --> Mountain & Skier & Fx & Hud
     Run -->|result| Save
-    Settings --> Run & Mountain
+    Settings --> Run
     Run --> Sfx
 ```
 
@@ -95,6 +93,7 @@ same run, so medal times, ghosts and tests can be trusted. Rendering interpolate
 
 ```mermaid
 stateDiagram-v2
+    direction LR
     [*] --> Ground
     Ground --> Air: jump, or the snow drops away
     Air --> Ground: lands within 58° of spin and 62° of flip
