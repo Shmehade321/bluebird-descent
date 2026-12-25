@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/shaders/fir_light.gdshaderinc"
+#include "res://src/shaders/tree_rnd.gdshaderinc"
 // Near conifers: branch cards cut from a scanned tree. Vertex colour alpha is how far a card sways.
 uniform sampler2D map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D nor : filter_linear_mipmap, repeat_disable;
@@ -8,7 +9,7 @@ varying mat3 rot;
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
-	tree_rnd = fract(sin(vec2(dot(o.xz, vec2(12.9898, 78.233)), dot(o.xz, vec2(39.346, 11.135)))) * 43758.5453);
+	tree_rnd = place_rnd(o.xz);
 	VERTEX.x += sin(TIME * (1.1 + tree_rnd.x) + o.x * 0.7 + VERTEX.y * 0.4) * 0.07 * COLOR.a;
 	VERTEX.y += sin(TIME * (1.7 + tree_rnd.y) + VERTEX.x * 2.0 + VERTEX.z * 1.7) * 0.03 * COLOR.a;
 	rot = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));

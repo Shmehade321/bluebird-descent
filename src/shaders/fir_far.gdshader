@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://src/shaders/fir_light.gdshaderinc"
+#include "res://src/shaders/tree_rnd.gdshaderinc"
 // Distant conifers: one upright card that turns to the camera and shows the nearest of eight photographs of the tree.
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D nor : filter_linear_mipmap, repeat_disable;
@@ -8,7 +9,7 @@ varying mat3 rot;
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float k = length(MODEL_MATRIX[1].xyz);
-	tree_rnd = fract(sin(vec2(dot(o.xz, vec2(12.9898, 78.233)), dot(o.xz, vec2(39.346, 11.135)))) * 43758.5453);
+	tree_rnd = place_rnd(o.xz);
 	rot = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
 	vec3 to = CAMERA_POSITION_WORLD - o; to.y = 0.0; to = normalize(to);
 	vec3 side = vec3(to.z, 0.0, -to.x);

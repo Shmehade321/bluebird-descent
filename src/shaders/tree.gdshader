@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://src/shaders/tree_rnd.gdshaderinc"
 // Vertex colour: rgb bark or needles, a sway (0 at the trunk).
 uniform float snow = 0.75;
 uniform float wind = 1.0;
@@ -9,7 +10,7 @@ varying float cap;
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
-	float h = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	float h = place_rnd(o.xz).x;
 	float a = COLOR.a * wind;
 	VERTEX.x += sin(TIME * (1.1 + h) + o.x * 0.7 + VERTEX.y * 0.25) * 0.085 * a;
 	VERTEX.z += cos(TIME * (0.9 + h) + o.z * 0.6) * 0.06 * a;
