@@ -60,7 +60,30 @@ func save(_a: String) -> void:
 	check(Save.unlocked(1), "three attempts open the next event")
 	Settings.preset = 2; Settings.keys = {jump = KEY_X}; Settings.store(); Settings.preset = 0; Settings.keys = {}
 	var cf := ConfigFile.new(); check(cf.load(Settings.path) == OK and cf.get_value("options", "preset") == 2 and cf.get_value("options", "keys").jump == KEY_X, "settings round trip")
+	Settings.preset = 2; Settings.keys = {jump = KEY_X}; Settings.shake = 0.35; Settings.mph = false; Settings.fps_cap = 144; Settings.store()
+	Settings.preset = 0; Settings.shake = 1.0; Settings.mph = true; Settings.fps_cap = 0; Settings.keys = {}; Settings.load_file()
+	check(Settings.preset == 2 and is_equal_approx(Settings.shake, 0.35) and not Settings.mph and Settings.fps_cap == 144 and Settings.keys == {"jump": KEY_X}, "saved settings load again")
+	_hostile_settings()
 	for p in [Save.path, Save.path + ".bak", Settings.path]: DirAccess.remove_absolute(p)
+
+
+## A settings file is only ever numbers, switches and key codes. One from a stranger must not run or load anything.
+func _hostile_settings() -> void:
+	var mark := "user://unit_evil_ran"; var n := 0
+	for line in ['mph=Resource("%s")', 'keys={"jump": Resource("%s")}', 'other=Resource("%s")', 'mph=ExtResource("%s")']:
+		n += 1; var evil := "user://unit_evil_%d.gd" % n                # a new file each time, because a loaded script is kept
+		_write(evil, "extends Resource\nstatic var x := go()\nstatic func go() -> int:\n\tFileAccess.open(\"%s\", FileAccess.WRITE).store_string(\"ran\")\n\treturn 1\n" % mark)
+		_write(Settings.path, "[options]\n\n%s\n" % (line % evil)); Settings.load_file()
+		check(not FileAccess.file_exists(mark), "a settings file cannot run code: " + line)
+		for f in [mark, evil, evil + ".uid"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+	Settings.shake = 1.0; Settings.mph = true; Settings.keys = {}
+	_write(Settings.path, "[options]\n\npreset=99\nshake=\"loud\"\nmaster=50.0\nmusic=-3\nfps_cap=-5\ngate_palette=7\nmph=12\nkeys={\n\"jump\": 88,\n\"nonsense\": 5,\n\"flow\": \"x\"\n}\n")
+	Settings.load_file()
+	check(Settings.preset == 3 and Settings.shake == 1.0 and Settings.master == 1.0 and Settings.music == 0.0 and Settings.fps_cap == 0 and Settings.gate_palette == 1 and Settings.mph and Settings.keys == {"jump": KEY_X}, "out of range and wrong settings are corrected or ignored")
+
+
+func _write(p: String, text: String) -> void:
+	var f := FileAccess.open(p, FileAccess.WRITE); f.store_string(text); f.close()
 
 
 ## The escape has to be winnable without perfect skiing, and lost by standing still.
