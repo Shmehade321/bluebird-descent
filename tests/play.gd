@@ -156,13 +156,17 @@ func _run(id: String) -> void:
 
 # ---------------------------------------------------------------- fingers
 
+## From the controls' own space, which starts after a phone's notch, to the window.
+func on_screen(at: Vector2) -> Vector2: return get_tree().root.get_final_transform() * (pad().get_global_transform_with_canvas() * at)
+
+
 func finger(i: int, at: Vector2, on: bool) -> void:
-	var e := InputEventScreenTouch.new(); e.index = i; e.position = get_tree().root.get_final_transform() * at; e.pressed = on
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = on_screen(at); e.pressed = on
 	Input.parse_input_event(e)
 
 
 func slide(i: int, at: Vector2) -> void:
-	var e := InputEventScreenDrag.new(); e.index = i; e.position = get_tree().root.get_final_transform() * at
+	var e := InputEventScreenDrag.new(); e.index = i; e.position = on_screen(at)
 	Input.parse_input_event(e)
 
 
