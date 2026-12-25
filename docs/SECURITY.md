@@ -30,7 +30,7 @@ flowchart LR
         EXE -->|loads and trusts| PCK
         SAVE <-->|checked data| EXE
         GH <-->|plain data, no objects| EXE
-        CFG <-->|trusted| EXE
+        CFG <-->|checked data| EXE
     end
     NET((Internet)) -. no connection .- EXE
 ```
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | `career.json` | Parsed as JSON. The file must be a version 1 career, and each top-level value must have the expected type | If the file cannot be read or is not version 1, the backup is tried, then a new career starts. If only one value is missing or has the wrong type, that value alone goes back to its default and the backup is not used |
 | `ghosts/*.bin` | Read as plain values with object decoding off. Version and course length must match | An unexpected version or length is ignored |
-| `settings.cfg` | Read with Godot's settings parser | **Treat it as trusted.** The format can name a Godot resource to load, so do not use a settings file from someone else |
+| `settings.cfg` | Read by the game's own reader, which accepts only switches, numbers and key codes | Unknown or wrong entries are ignored and numbers are kept in range. The file cannot load or run anything |
 | `BluebirdDescent.pck` | Contains the game's code | **Treat it as a program.** Anyone who can replace it can change what the game does |
 
 Saves are not encrypted or signed. A player can edit their own money and medals, which harms nobody in a single-player game.

@@ -47,12 +47,28 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for b in ["Music", "Effects"]:
 		AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
-	var cf := ConfigFile.new()
-	if cf.load(path) == OK:
-		for k in SAVED: set(k, cf.get_value("options", k, get(k)))
-	preset = clampi(preset, 0, 3)
+	load_file()
 	if "--windowed" in OS.get_cmdline_user_args(): fullscreen = false
 	bind_all(); apply()
+
+
+## Reads only switches, numbers and key codes. Godot's own parser would also load any resource that the file names,
+## scripts included, so a settings file from a stranger could run code.
+func load_file() -> void:
+	if not FileAccess.file_exists(path): return
+	var text := FileAccess.get_file_as_string(path)
+	for m in RegEx.create_from_string("(?m)^(\\w+)=(true|false|-?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)\\s*$").search_all(text):
+		var k := m.get_string(1); var v := m.get_string(2); var on := v in ["true", "false"]
+		if k not in SAVED or k == "keys" or (get(k) is bool) != on: continue
+		if on: set(k, v == "true")
+		elif get(k) is int: set(k, v.to_int())
+		else: set(k, clampf(v.to_float(), 0.0, 1.0))
+	preset = clampi(preset, 0, 3); fps_cap = clampi(fps_cap, 0, 1000); gate_palette = clampi(gate_palette, 0, 1)
+	var block := RegEx.create_from_string("(?m)^keys=\\{([^{}]*)\\}").search(text)
+	if block == null: return
+	keys = {}
+	for m in RegEx.create_from_string("\"(\\w+)\": (\\d{1,9})(?=\\s*(?:,|$))").search_all(block.get_string(1)):
+		if ACTIONS.has(m.get_string(1)): keys[m.get_string(1)] = m.get_string(2).to_int()
 
 
 func store() -> void:
