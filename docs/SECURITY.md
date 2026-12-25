@@ -46,7 +46,7 @@ Saves are not encrypted or signed. A player can edit their own money and medals,
 
 ### How a save is written
 
-With a healthy save, a crash part way through writing leaves the old file or its backup in place. After a recovery from the backup, the next save copies the damaged file over that backup before the new save takes its place. If you suspect damage, copy both files somewhere safe before playing on.
+A crash part way through a save leaves the old file or its backup in place. The new file is read back before it is used, and a damaged save is never copied over the backup.
 
 ```mermaid
 sequenceDiagram
@@ -55,7 +55,8 @@ sequenceDiagram
     participant S as career.json
     participant B as career.json.bak
     G->>T: write the new career
-    G->>B: copy the current save to the backup
+    G->>T: read it back, stop if it is damaged
+    G->>B: copy the current save to the backup, if it is readable
     G->>S: rename the temporary file over the save
     Note over G,B: On load: career.json, then .bak, then a new career
 ```
