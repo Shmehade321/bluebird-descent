@@ -1,0 +1,467 @@
+class_name Mountain extends Node3D
+## Turns a Course into scenery: snow, distant peaks, forest, gates and buildings.
+
+const QUADS := 32                    # terrain cells per chunk side
+const TREE_NAMES := ["spruce", "fir", "sapling", "aspen", "rock_a", "rock_b", "rock_c", "hoodoo"]
+
+var course: Course
+var mood: Dictionary
+var snow_mat: ShaderMaterial
+var lamps := PackedVector3Array()    # floodlight ground positions, for night events
+var gate_nodes: Array[Node3D] = []
+var ring_nodes: Array[MeshInstance3D] = []
+var chairs: MultiMeshInstance3D
+var _chair_path: Array[Vector3] = []
+var _ridge := FastNoiseLite.new()
+var _rib := FastNoiseLite.new()
+var _hits: Array[Dictionary] = []
+var _time := 0.0
+
+
+func build(p_course: Course, p_mood: Dictionary) -> void:
+	course = p_course; mood = p_mood
+	_ridge.seed = int(course.spec.seed) + 3
+	_ridge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_ridge.fractal_octaves = 5; _ridge.fractal_gain = 0.48; _ridge.frequency = 1.0 / 2600.0
+	_rib.seed = 21; _rib.fractal_type = FastNoiseLite.FRACTAL_RIDGED; _rib.fractal_octaves = 3; _rib.frequency = 1.0 / 420.0
+	if mood.get("lamps", 0.0) > 0.0:
+		var s := -20.0; var side := 1.0
+		while s < course.length + 60.0:
+			lamps.append(course.point(course.sample(course.center, s) + side * (course.sample(course.half_w, s) + 7.0), s))
+			side = -side; s += 34.0
+	var utah: bool = course.spec.resort == "utah"
+	var night: bool = lamps.size() > 0
+	snow_mat = Models.shader_mat("snow", {detail_nor = load("res://assets/textures/snow_02_nor_gl.jpg"), rock_tex = load("res://assets/textures/rock_face_03_diffuse.jpg"),
+		noise_tex = Models.noise(), ice = 1.0 if course.spec.get("snow") == "ice" else 0.0,
+		rock_tint = Color(0.56, 0.33, 0.25) if utah else Color(0.52, 0.52, 0.55), sparkle = 0.35 if night else 1.0})
+	Models.tree().set_shader_parameter("snow", {"overcast": 0.95, "storm": 1.0}.get(course.spec.sky, 0.78))
+	Models.prop().set_shader_parameter("glow", 1.5 if night or course.spec.sky in ["aurora", "sunset"] else 0.55)
+	_terrain()
+	_kickers()
+	_far()
+	_forest()
+	_gates()
+	_furniture()
+
+
+# ---------------------------------------------------------------- snow
+
+func _lamp_at(p: Vector3) -> float:
+	if lamps.is_empty(): return 0.0
+	var i := clampi(int((-p.z + 20.0) / 34.0), 0, lamps.size() - 1)
+	var sum := 0.0
+	for k in range(maxi(0, i - 1), mini(lamps.size(), i + 3)):
+		var d := Vector2(p.x - lamps[k].x, p.z - lamps[k].z).length()
+		sum += 1.0 / (1.0 + d * d * 0.010)
+	return minf(sum * 0.95, 1.0) * (1.0 - smoothstep(20.0, 60.0, course.off_piste(p.x, -p.z)))
+
+
+func lamp_color(p: Vector3) -> Vector3:
+	var v := _lamp_at(p) * 0.75
+	return Vector3(1.0, 0.86, 0.66) * v
+
+
+func _terrain() -> void:
+	var idx := _chunk_indices(1)
+	var lods := {12.0: _chunk_indices(2), 34.0: _chunk_indices(4), 90.0: _chunk_indices(8)}
+	var jobs: Array[Vector2i] = []
+	for cz in ceili(float(course.rows - 1) / QUADS):
+		for cx in (Course.COLS - 1) / QUADS: jobs.append(Vector2i(cx * QUADS, cz * QUADS))
+	var out := []
+	out.resize(jobs.size())
+	var id := WorkerThreadPool.add_group_task(func(i: int) -> void: out[i] = _chunk_arrays(jobs[i]), jobs.size(), -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(id)
+	for i in jobs.size():
+		var a: Array = out[i]
+		a[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
+		var n := MeshInstance3D.new()
+		n.mesh = m
+		n.position = Vector3(-Course.HALF + jobs[i].x * Course.CELL, 0, -(Course.S0 + jobs[i].y * Course.CELL))
+		n.material_override = snow_mat
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+
+
+## A (QUADS+1)^2 grid plus a skirt ring that hides cracks between detail levels.
+func _chunk_arrays(at: Vector2i) -> Array:
+	var side := QUADS + 1
+	var pos := PackedVector3Array(); var nor := PackedVector3Array(); var col := PackedColorArray()
+	var org := Vector3(-Course.HALF + at.x * Course.CELL, 0, -(Course.S0 + at.y * Course.CELL))
+	for j in side:
+		var r := mini(at.y + j, course.rows - 1)
+		var s := Course.S0 + r * Course.CELL
+		for i in side:
+			var c := mini(at.x + i, Course.COLS - 1)
+			var k := r * Course.COLS + c
+			var y := course.h[k]
+			var l := course.h[k - 1] if c > 0 else y
+			var rr := course.h[k + 1] if c < Course.COLS - 1 else y
+			var u := course.h[k - Course.COLS] if r > 0 else y
+			var d := course.h[k + Course.COLS] if r < course.rows - 1 else y
+			var x := -Course.HALF + c * Course.CELL
+			pos.append(Vector3(x, y, -s) - org)
+			nor.append(Vector3((l - rr) / 4.0, 1.0, (d - u) / 4.0).normalized())
+			var off := absf(x - course.center[r]) - course.half_w[r]
+			var groom := (1.0 - smoothstep(-1.0, 1.5, off)) if course.spec.get("snow") != "powder" else 0.0
+			var hollow := clampf(((l + rr + u + d) * 0.25 - y) * 0.7, 0.0, 0.35)
+			col.append(Color(groom, 0.0, _lamp_at(Vector3(x, y, -s)), 1.0 - hollow))
+	for e in 4:
+		for i in side:
+			var k: int = [i, QUADS * side + i, i * side, i * side + QUADS][e]
+			pos.append(pos[k] - Vector3(0, 5.0, 0)); nor.append(nor[k]); col.append(col[k])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_COLOR] = col
+	return a
+
+
+func _chunk_indices(st: int) -> PackedInt32Array:
+	var o := PackedInt32Array(); var side := QUADS + 1; var base := side * side
+	for j in range(0, QUADS, st):
+		for i in range(0, QUADS, st):
+			var a := j * side + i; var b := a + st; var c := a + st * side; var d := c + st
+			o.append_array([a, c, b, b, c, d])
+	for e in 4:
+		for i in range(0, QUADS, st):
+			var a: int = [i, QUADS * side + i, i * side, i * side + QUADS][e]
+			var b: int = [i + st, QUADS * side + i + st, (i + st) * side, (i + st) * side + QUADS][e]
+			var sa := base + e * side + i; var sb := sa + st
+			if e == 0 or e == 3: o.append_array([a, b, sa, b, sb, sa])
+			else: o.append_array([a, sa, b, b, sa, sb])
+	return o
+
+
+func _kickers() -> void:
+	for k in course.kickers:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var nx := maxi(4, int(k.w / 2.5)); var nz := 14
+		var half: float = k.w * 0.5
+		var pt := func(i: int, j: int) -> Vector3:
+			var s: float = k.s - k.len + k.len * j / nz
+			var x: float = k.wx + clampf(lerpf(-half - 1.2, half + 1.2, float(i) / nx), -half - 1.2, half + 1.2)
+			var side := absf(x - k.wx) - half
+			var m := 1.0 - clampf(side / 1.2, 0.0, 1.0)
+			return Vector3(x, course.grid_height(x, -s) + k.height * pow(float(j) / nz, 1.9) * m + 0.015, -s)
+		for j in nz:
+			for i in nx:
+				var p := [pt.call(i, j), pt.call(i + 1, j), pt.call(i, j + 1), pt.call(i + 1, j + 1)]
+				st.set_color(Color(1, 0, _lamp_at(p[0]), 1)); st.set_smooth_group(0)
+				for q in [0, 2, 1, 1, 2, 3]: st.add_vertex(p[q])
+		st.set_smooth_group(-1)
+		st.set_color(Color(1, 0, 0, 0.7))
+		for i in nx:                                               # the face under the lip
+			var a: Vector3 = pt.call(i, nz); var b: Vector3 = pt.call(i + 1, nz)
+			var a2 := Vector3(a.x, course.grid_height(a.x, a.z) - 1.0, a.z); var b2 := Vector3(b.x, course.grid_height(b.x, b.z) - 1.0, b.z)
+			for q: Vector3 in [a, a2, b, b, a2, b2]: st.add_vertex(q)
+		st.generate_normals()
+		var n := MeshInstance3D.new()
+		n.mesh = st.commit(); n.material_override = snow_mat
+		add_child(n)
+		# Blue dye marks the lip, as real parks do.
+		var dye := MeshInstance3D.new(); var im := ImmediateMesh.new()
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in nx * 2:
+			for q: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+				var x: float = k.wx - half + k.w * (i + q.x) / (nx * 2)
+				var s: float = k.s - 0.55 + q.y * 0.5
+				im.surface_add_vertex(course.point(x, s, 0.05))
+		im.surface_end()
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = Color(0.10, 0.38, 0.92, 0.75); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		dm.emission_enabled = true; dm.emission = Color(0.04, 0.16, 0.45)
+		dye.mesh = im; dye.material_override = dm; dye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(dye)
+
+
+# ---------------------------------------------------------------- distance
+
+## Terrain height anywhere in the valley. Matches the course at its edges.
+func macro(x: float, s: float) -> float:
+	var end := course.length + Course.RUNOUT - 4.0
+	var sc := clampf(s, Course.S0, end)
+	var row := int(course.row_f(sc)) * Course.COLS
+	var base := course.sample(course.elev, sc)
+	if s < Course.S0: base += minf((Course.S0 - s) * 0.42, 420.0)
+	if s > end: base -= 60.0 * (1.0 - exp(-(s - end) / 500.0))
+	var a := absf(x)
+	var y := base
+	var edge_l := course.h[row] - course.elev[int(course.row_f(sc))]
+	var edge_r := course.h[row + Course.COLS - 1] - course.elev[int(course.row_f(sc))]
+	if a > Course.HALF:
+		var fade := 1.0 - smoothstep(0.0, 700.0, maxf(s - end, 0.0))
+		y += (edge_r if x > 0.0 else edge_l) * fade + 150.0 * (1.0 - exp(-(a - Course.HALF) / 420.0)) * (0.35 + 0.65 * fade)
+	elif s > end or s < Course.S0:
+		y += lerpf(0.0, (edge_r if x > 0.0 else edge_l), smoothstep(30.0, Course.HALF, a)) * (1.0 - smoothstep(0.0, 700.0, maxf(s - end, 0.0)))
+	var far := Vector2(maxf(a - Course.HALF, 0.0), maxf(maxf(s - end, Course.S0 - s), 0.0)).length()
+	var r := _ridge.get_noise_2d(x, s) * 0.5 + 0.5
+	y += smoothstep(30.0, 260.0, far) * (r - 0.4) * 46.0
+	var tall: float = {"alaska": 0.95, "michigan": 0.16, "vermont": 0.42, "utah": 0.62}.get(course.spec.resort, 1.0)
+	if course.spec.sky == "storm": tall *= 0.35
+	y += smoothstep(650.0, 3000.0, far) * (pow(r, 1.7) * 1400.0 + (_rib.get_noise_2d(x, s) * 0.5 + 0.5) * 170.0 * r) * tall
+	return y
+
+
+func _grid_mesh(nu: int, nv: int, at: Callable, peaks := false) -> void:
+	var pos := PackedVector3Array(); pos.resize((nu + 1) * (nv + 1))
+	var id := WorkerThreadPool.add_group_task(func(v: int) -> void:
+		for u in nu + 1:
+			var q: Vector2 = at.call(u, v)
+			pos[v * (nu + 1) + u] = Vector3(q.x, macro(q.x, q.y), -q.y), nv + 1, 1, true)      # single writer
+	WorkerThreadPool.wait_for_group_task_completion(id)
+	var nor := PackedVector3Array(); nor.resize(pos.size())
+	var idx := PackedInt32Array()
+	for v in nv:
+		for u in nu:
+			var a := v * (nu + 1) + u; var b := a + 1; var c := a + nu + 1; var d := c + 1
+			var n := (pos[b] - pos[a]).cross(pos[c] - pos[a])
+			if n.y < 0.0: idx.append_array([a, b, c, b, d, c]); n = -n
+			else: idx.append_array([a, c, b, b, c, d])
+			for k in [a, b, c, d]: nor[k] += n
+	if peaks:
+		for v in nv + 1:
+			var n := nor[v * (nu + 1)] + nor[v * (nu + 1) + nu]
+			nor[v * (nu + 1)] = n; nor[v * (nu + 1) + nu] = n
+	var col := PackedColorArray(); col.resize(pos.size())
+	for i in pos.size(): nor[i] = nor[i].normalized(); col[i] = Color(0, 1.0 if peaks else 0.0, 0, 1)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pos; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var n := MeshInstance3D.new()
+	n.mesh = m; n.material_override = snow_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+func _far() -> void:
+	var end := course.length + Course.RUNOUT - 4.0
+	var mid := (end + Course.S0) * 0.5; var reach := (end - Course.S0) * 0.5
+	var nv := int((end - Course.S0) / 16.0)
+	for sg: float in [-1.0, 1.0]:                                  # hillsides either side of the run
+		_grid_mesh(18, nv, func(u: int, v: int) -> Vector2: return Vector2(sg * (Course.HALF - 1.0 + 900.0 * pow(u / 18.0, 1.8)), lerpf(Course.S0, end, float(v) / nv)))
+	for e in 2:                                                    # above the start and below the finish
+		_grid_mesh(44, 16, func(u: int, v: int) -> Vector2:
+			var d := 900.0 * pow(v / 16.0, 1.7) - 1.0
+			var t := u / 44.0 * 2.0 - 1.0
+			return Vector2(t * (Course.HALF + d * 1.2) , (Course.S0 - d) if e == 0 else (end + d)))
+	_grid_mesh(260, 52, func(u: int, v: int) -> Vector2:          # the range around the valley
+		var ang := TAU * u / 260.0; var k := pow(v / 52.0, 1.45)
+		return Vector2(sin(ang) * (720.0 + 7000.0 * k), mid + cos(ang) * (reach + 600.0 + 7000.0 * k)), true)
+
+
+# ---------------------------------------------------------------- forest
+
+func _forest() -> void:
+	var cells := {}
+	for i in course.o_pos.size():
+		var p := course.o_pos[i]
+		var key := Vector3i(int((p.x + Course.HALF) / 107.0), int((-p.z + 90.0) / 72.0), course.o_kind[i])
+		if not cells.has(key): cells[key] = PackedInt32Array()
+		cells[key].append(i)
+	var r := RandomNumberGenerator.new(); r.seed = 4
+	for key: Vector3i in cells:
+		var ids: PackedInt32Array = cells[key]
+		var kind := key.z
+		var org := Vector3(-Course.HALF + key.x * 107.0 + 53.0, 0, -(key.y * 72.0 - 90.0 + 36.0))
+		org.y = course.height(org.x, org.z)
+		var xf: Array[Transform3D] = []
+		for i in ids:
+			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * course.o_scale[i])
+			if kind < Course.Kind.ROCK_A: b = Basis(Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(), 0.05) * b
+			xf.append(Transform3D(b, course.o_pos[i] - org - Vector3(0, 0.12, 0)))
+		if kind >= Course.Kind.ROCK_A: _tree_layer(TREE_NAMES[kind], org, xf, 0.0, 700.0, _rock_mat(), true)
+		elif kind == Course.Kind.ASPEN:
+			_tree_layer("aspen_0", org, xf, 0.0, 95.0, Models.tree(), true); _tree_layer("aspen_1", org, xf, 95.0, 900.0, Models.tree(), false)
+		else:
+			var n: String = TREE_NAMES[kind]
+			_tree_layer(n + "_0", org, xf, 0.0, 85.0, Models.tree(), true)
+			_tree_layer(n + "_1", org, xf, 85.0, 260.0, Models.tree(), true)
+			_tree_layer(n + "_2", org, xf, 260.0, 0.0, Models.tree(), false)
+	# Loose forest on the slopes beyond the playable area.
+	var tall: float = 1.0 if course.spec.resort != "alaska" else 0.3
+	for sg: float in [-1.0, 1.0]:
+		for block in ceili((course.length + 240.0) / 300.0):
+			var xf: Array[Transform3D] = []
+			var org := Vector3(sg * 330.0, 0, -(block * 300.0 + 60.0))
+			for i in int(420 * tall):
+				var x := sg * (Course.HALF + 2.0 + 420.0 * pow(r.randf(), 1.4)); var s := -org.z + r.randf_range(-150.0, 150.0)
+				if s > course.length + Course.RUNOUT: continue
+				xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.8, 1.45)), Vector3(x, macro(x, s) - 0.8, -s) - org))
+			if xf.size(): _tree_layer("spruce_2", org, xf, 0.0, 0.0, Models.tree(), false)
+
+
+func _rock_mat() -> ShaderMaterial:
+	var utah: bool = course.spec.resort == "utah"
+	return Models.shared("rock_red" if utah else "rock_grey", "rock", {rock_tex = load("res://assets/textures/rock_face_03_diffuse.jpg"), tint = Color(0.62, 0.37, 0.28) if utah else Color(0.60, 0.60, 0.63)})
+
+
+func _tree_layer(mesh: String, org: Vector3, xf: Array[Transform3D], from: float, to: float, mat: Material, shadow: bool) -> void:
+	var n := Models.multi(mesh, xf, mat)
+	n.position = org
+	n.visibility_range_begin = from * Settings.tree_range
+	n.visibility_range_end = to * Settings.tree_range
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+# ---------------------------------------------------------------- gates and buildings
+
+const GATE_COLORS := [Color(0.90, 0.12, 0.10), Color(0.08, 0.30, 0.88)]
+
+func _place(name: String, x: float, s: float, yaw := 0.0, scale := 1.0, sink := 0.0) -> MeshInstance3D:
+	var n := Models.node(name)
+	n.position = course.point(x, s, -sink); n.rotation.y = yaw; n.scale = Vector3.ONE * scale
+	n.visibility_range_end = 900.0
+	add_child(n)
+	return n
+
+
+func _gates() -> void:
+	for gi in course.gates.size():
+		var g := course.gates[gi]
+		var root := Node3D.new()
+		var color: Color = GATE_COLORS[gi % 2]
+		if Settings.gate_palette == 1: color = [Color(1.0, 0.55, 0.0), Color(0.35, 0.10, 0.75)][gi % 2]
+		var mat := Models.shared("gate_%d_%d" % [gi % 2, Settings.gate_palette], "prop", {tint = color, use_tint = true, lamp = Vector3.ONE * (0.55 if lamps.size() else 0.12)})
+		for sg: float in [-1.0, 1.0]:
+			var x: float = g.x + sg * g.w * 0.5
+			var pole := Node3D.new()
+			pole.position = course.point(x, g.s)
+			var a := Models.node("gate_pole", mat); a.scale = Vector3(1.8, 1.0, 1.8); pole.add_child(a)
+			if course.type != "slalom":
+				var b := Models.node("gate_pole", mat); b.position.x = sg * 0.72; b.scale = Vector3(1.8, 1, 1.8); pole.add_child(b)
+				var f := Models.node("gate_flag", mat); f.position.x = sg * 0.36; pole.add_child(f)
+			root.add_child(pole)
+		add_child(root)
+		gate_nodes.append(root)
+	for i in course.rings.size():
+		var n := Models.node("ring", Models.shader_mat("ring", {color = Color(1.0, 0.72, 0.18) if course.type == "freeride" else Color(1.0, 0.28, 0.14)}))
+		n.position = course.rings[i].pos; n.scale = Vector3.ONE * course.rings[i].r
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visibility_range_end = 420.0
+		add_child(n); ring_nodes.append(n)
+	for r in course.rails:
+		var n := Models.node("rail")
+		var ab: Vector3 = r.b - r.a
+		n.position = (r.a + r.b) * 0.5
+		n.basis = Basis.looking_at(ab.normalized()).scaled_local(Vector3(1.6, 1.0, ab.length() / 12.0))
+		add_child(n)
+
+
+## Bends a gate pole out of the way after contact.
+func hit_gate(i: int, side: int, push: float) -> void: _hits.append({n = gate_nodes[i].get_child(side), t = 0.0, p = clampf(push, 0.5, 1.6)})
+
+
+func ring_done(i: int, got: bool) -> void:
+	var tw := create_tween().set_parallel()
+	tw.tween_property(ring_nodes[i], "scale", ring_nodes[i].scale * (2.4 if got else 0.5), 0.45).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: ring_nodes[i].material_override.set_shader_parameter("fade", v), 1.0, 0.0, 0.45)
+
+
+func _furniture() -> void:
+	var c0 := course.sample(course.center, 0.0); var L := course.length; var c1 := course.sample(course.center, L)
+	var w1 := course.sample(course.half_w, L)
+	var wild: bool = Catalog.RESORTS[course.spec.resort].props == "wild"
+	if not wild:
+		_place("start_hut", c0, -3.5)
+		_place("groomer", c0 + 19.0, -16.0, 0.6)
+	_place("finish_arch", c1, L)
+	if wild: _place("cabin", c1 + 34.0, L + 60.0, -0.5); return
+
+	# Crowd, banners and nets around the finish.
+	var r := RandomNumberGenerator.new(); r.seed = 12
+	var fans: Array[Transform3D] = []; var cols := PackedColorArray()
+	for sg: float in [-1.0, 1.0]:
+		for i in 150:
+			var s := L - 18.0 + r.randf() * 90.0
+			var x := c1 + sg * (w1 + 2.6 + r.randf() * 5.0)
+			fans.append(Transform3D(Basis(Vector3.UP, -sg * PI * 0.5 + r.randf_range(-0.5, 0.5)).scaled(Vector3.ONE * r.randf_range(0.92, 1.08)), course.point(x, s)))
+			var c := Color.from_hsv(r.randf(), r.randf_range(0.45, 0.85), r.randf_range(0.5, 0.95)); c.a = r.randf()
+			cols.append(c)
+		for i in 15: _banner(c1 + sg * (w1 + 1.4), L - 20.0 + i * 6.3, PI * 0.5, i)
+	var crowd := Models.multi("fan", fans, Models.shared("fans", "prop", {instance_tint = true, lamp = Vector3.ONE * (0.4 if lamps.size() else 0.0)}), cols)
+	crowd.visibility_range_end = 380.0
+	add_child(crowd)
+	var props: String = Catalog.RESORTS[course.spec.resort].props
+	_place("lodge", c1 + 4.0, L + 118.0, 0.0, 1.25, 0.6)
+	for i in 5:
+		var sg := -1.0 if i % 2 else 1.0
+		_place("barn" if props == "village" and i == 1 else "cabin", c1 + sg * (w1 + 27.0 + i * 5.0), L + 22.0 + i * 22.0, sg * 1.2 + i * 0.3, 1.1, 0.5)
+	if course.type in ["downhill", "gs", "skicross"]:
+		var xf: Array[Transform3D] = []
+		var s := 40.0
+		while s < L - 30.0:
+			for sg: float in [-1.0, 1.0]:
+				var a := course.point(course.sample(course.center, s) + sg * (course.sample(course.half_w, s) + 2.6), s)
+				var b := course.point(course.sample(course.center, s + 8.0) + sg * (course.sample(course.half_w, s + 8.0) + 2.6), s + 8.0)
+				if fmod(s, 160.0) < 90.0: xf.append(Transform3D(Basis.looking_at((b - a).normalized()), (a + b) * 0.5))
+			s += 8.0
+		for i in ceili(xf.size() / 24.0):
+			var part: Array[Transform3D] = []
+			part.assign(xf.slice(i * 24, i * 24 + 24))
+			var org := part[0].origin
+			for k in part.size(): part[k].origin -= org
+			var n := Models.multi("net", part)
+			n.position = org; n.visibility_range_end = 260.0
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(n)
+	for i in lamps.size():
+		var n := Models.node("floodlight")
+		n.position = lamps[i]; n.rotation.y = 0.0 if i % 2 == 0 else PI
+		n.visibility_range_end = 500.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+	_lift()
+
+
+func _banner(x: float, s: float, yaw: float, i: int) -> void:
+	var n := _place("banner", x, s, yaw)
+	var c: Color = [Color("0f3c86"), Color("d8342f"), Color("f2b035"), Color("1f6b4f")][i % 4]
+	n.material_override = Models.shared("banner%d" % (i % 4), "prop", {tint = c, use_tint = true, lamp = Vector3.ONE * (0.35 if lamps.size() else 0.0)})
+	n.visibility_range_end = 300.0
+
+
+func _lift() -> void:
+	var s := -30.0
+	while s < course.length + 20.0:
+		var x := clampf(course.sample(course.center, course.length * 0.5) + 72.0, 60.0, 118.0)
+		_place("lift_tower", x, s)
+		_chair_path.append(course.point(x, s, 13.4))
+		s += 62.0
+	chairs = Models.multi("chair", [] as Array[Transform3D], Models.prop())
+	chairs.multimesh.instance_count = mini(70, _chair_path.size() * 5)
+	chairs.custom_aabb = AABB(Vector3(-200, -2000, -course.length - 200), Vector3(400, 4000, course.length + 400))
+	chairs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(chairs)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for sg: float in [-3.4, 3.4]:
+		for i in _chair_path.size() - 1:
+			for k in 6: im.surface_add_vertex(_cable(i + k / 6.0, sg)); im.surface_add_vertex(_cable(i + (k + 1) / 6.0, sg))
+	im.surface_end()
+	var n := MeshInstance3D.new(); n.mesh = im
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.10, 0.11, 0.14)
+	n.material_override = m
+	add_child(n)
+
+
+func _cable(f: float, side: float) -> Vector3:
+	var i := clampi(int(f), 0, _chair_path.size() - 2); var t := f - i
+	return _chair_path[i].lerp(_chair_path[i + 1], t) + Vector3(side, -sin(t * PI) * 1.3, 0)
+
+
+func _process(dt: float) -> void:
+	_time += dt
+	if chairs:
+		var n := chairs.multimesh.instance_count; var span := float(_chair_path.size() - 1)
+		for i in n:
+			var f := fposmod(float(i) / n * 2.0 + _time * 0.0011 * 62.0 / span * 2.0, 2.0)
+			var up := f > 1.0
+			var p := _cable((2.0 - f if up else f) * span * 0.999, 3.4 if up else -3.4)
+			chairs.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI if up else 0.0).rotated(Vector3.FORWARD, sin(_time * 0.9 + i) * 0.04), p))
+	for i in range(_hits.size() - 1, -1, -1):
+		var q := _hits[i]
+		q.t += dt
+		q.n.rotation.x = -q.p * exp(-q.t * 3.6) * cos(q.t * 17.0)
+		if q.t > 1.6: q.n.rotation.x = 0.0; _hits.remove_at(i)

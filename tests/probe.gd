@@ -1,0 +1,88 @@
+extends Node
+## Drives the real game for checks. --probe=shots:<event|menu>:<out dir>:<t1,t2,...> or --probe=bench:<event>:<out file>
+
+var _out := ""
+var _cold: Array[Shader] = []
+
+func begin(arg: String) -> void:
+	Save.path = "user://probe_%s.json" % arg.md5_text().left(8); Save.data = Save.fresh(); Settings.path = Save.path.replace(".json", ".cfg"); Run.ghosts = Save.path.replace(".json", "_ghosts")
+	var p := arg.split("|")
+	match p[0]:
+		"shots": _shots(p[1], p[2], p[3])
+		"bench": _bench(p[1], p[2])
+		"pages": _pages(p[1])
+		"play", "unit":
+			var t: Node = load("res://tests/%s.gd" % p[0]).new(); add_child(t); t.begin(p[1], p[2] if p.size() > 2 else "")
+
+
+func _snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [_out, name], 0.9)
+
+
+func _go(id: String) -> void:
+	var spec := Catalog.event(id)
+	if spec.is_empty(): var q := id.split("-"); spec = Catalog.custom(q[0], q[1], int(q[2]))
+	Save.data.ski = "blue" if spec.type == "freeride" else "speed"
+	await Game.start(spec, true)
+
+
+## Times are seconds of racing; "i2" means 2 seconds into the intro, "end" the results page.
+func _shots(id: String, out: String, times: String) -> void:
+	_out = out
+	await _go(id)
+	for t in times.split(","):
+		if t.begins_with("i"): await get_tree().create_timer(maxf(float(t.substr(1)) - Game.run._t, 0.01)).timeout
+		elif t == "end":
+			if Game.run.phase == Run.Phase.INTRO: Game.run.start_countdown()
+			Engine.time_scale = 4.0
+			while Game.menu == null: await get_tree().process_frame
+			Engine.time_scale = 1.0; await get_tree().create_timer(1.2).timeout
+		else:
+			if Game.run.phase == Run.Phase.INTRO: Game.run.start_countdown()
+			while Game.run.time < float(t) and Game.menu == null:
+				Engine.time_scale = 4.0 if Game.run.phase == Run.Phase.COUNT or Game.run.time < float(t) - 1.5 else 1.0
+				await get_tree().process_frame
+			Engine.time_scale = 1.0
+		await _snap("%s_%s" % [id, t])
+	get_tree().quit()
+
+
+func _bench(id: String, out: String) -> void:
+	Settings.vsync = false; Settings.dynamic = "--dynamic" in OS.get_cmdline_user_args(); Settings.fps_cap = 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--preset="): Settings.preset = int(a.trim_prefix("--preset="))
+		if a.begins_with("--size="): var w := a.trim_prefix("--size=").split("x"); get_window().size = Vector2i(int(w[0]), int(w[1]))
+	Settings.apply()
+	if "--cold" in OS.get_cmdline_user_args():               # changed source defeats every shader cache, like a first launch
+		for f in DirAccess.get_files_at("res://src/shaders"):
+			if f.ends_with(".gdshader"): var sh: Shader = load("res://src/shaders/" + f); _cold.append(sh); sh.code += "\nuniform float cold_%d;\n" % Time.get_ticks_usec()
+	var t0 := Time.get_ticks_msec()
+	await _go(id)
+	var load_ms := Time.get_ticks_msec() - t0
+	Game.run.start_countdown()
+	while Game.run.phase != Run.Phase.RACE: await get_tree().process_frame
+	var ft := PackedFloat32Array(); var last := Time.get_ticks_usec(); var draws := 0; var prims := 0; var mem := 0; var vmem := 0
+	while Game.run and Game.run.time < 20.0 and Game.run.phase == Run.Phase.RACE:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec(); ft.append((now - last) / 1000.0); last = now
+		if ft[-1] > 60.0: print("HITCH %.0f ms at %.2f s, state %d" % [ft[-1], Game.run.time, Game.run.me.sim.state])
+		draws = maxi(draws, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); prims = maxi(prims, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		vmem = maxi(vmem, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)); mem = maxi(mem, OS.get_static_memory_usage())
+	ft.sort(); var n := ft.size(); var sum := 0.0
+	for f in ft: sum += f
+	var line := "%s preset=%s %s %s api=%s | avg %.1f fps, median %.2f ms, p99 %.2f ms, worst %.1f ms | draws %d tris %dk vram %d MB heap %d MB load %d ms scale %.2f" % [id, Settings.PRESETS[Settings.preset], RenderingServer.get_video_adapter_name(), get_window().size, RenderingServer.get_video_adapter_api_version().left(24), n * 1000.0 / sum, ft[n / 2], ft[int(n * 0.99)], ft[n - 1], draws, prims / 1000, vmem / 1048576, mem / 1048576, load_ms, Settings.res_scale]
+	print(line)
+	var f := FileAccess.open(out, FileAccess.READ_WRITE if FileAccess.file_exists(out) else FileAccess.WRITE); f.seek_end(); f.store_line(line); f.close()
+	get_tree().quit()
+
+
+func _pages(out: String) -> void:
+	_out = out
+	Save.data.cash = 5000; Save.data.medals = {home_1 = 3, home_2 = 2, vt_1 = 1}; Save.data.best = {home_1 = 2100.0, home_2 = 66.2, vt_1 = 55.3}
+	Game.to_menu("")
+	await get_tree().create_timer(4.0).timeout
+	var m := Game.menu
+	for x in [["main", func() -> void: m.main()], ["season", func() -> void: m.season("vermont")], ["talk", func() -> void: m.briefing(Catalog.EVENTS[3])], ["free", func() -> void: m.free_ski()], ["locker", func() -> void: m.locker()], ["records", func() -> void: m.records()], ["settings", func() -> void: m.settings(m.main)], ["controls", func() -> void: m.settings(m.main, "Controls")], ["credits", func() -> void: m.credits()], ["ending", func() -> void: m.ending()]]:
+		x[1].call(); await get_tree().create_timer(1.6).timeout; await _snap("page_" + x[0])
+	get_tree().quit()
