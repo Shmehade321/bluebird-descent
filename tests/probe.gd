@@ -109,6 +109,8 @@ func _strip() -> void:
 		if "shadow" in off: run.get_node("Sun").shadow_enabled = false
 		if "hud" in off: run.hud.visible = false
 		if "lens" in off: run.hud._lens.visible = false
+		if "gauge" in off: run.hud._gauge.modulate.a = 0.0
+		if "bar" in off: run.hud._bar.modulate.a = 0.0
 		if "flakes" in off and run.flakes: run.flakes.visible = false
 		if "views" in off: for r in run.racers: r.view.visible = false; r.spray.visible = false
 		if "trees" in off: for m in run.mountain.find_children("*", "MultiMeshInstance3D", true, false): m.visible = false
@@ -127,7 +129,7 @@ func _smooth(id: String, out: String) -> void:
 		if a.begins_with("--cap="): Engine.max_fps = int(a.trim_prefix("--cap="))   # 0 is the old, unpaced behaviour
 		if a.begins_with("--jitterfix="): Engine.physics_jitter_fix = float(a.trim_prefix("--jitterfix="))
 	var hz := DisplayServer.screen_get_refresh_rate(); hz = hz if hz > 1.0 else 60.0
-	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, "--timers" in OS.get_cmdline_user_args())      # the timers make the Mac wait for its graphics chip
 	var ticks := float(Engine.physics_ticks_per_second); var log := PackedStringArray(["phase,ms,shown_ms,scale,cpu_ms,gpu_ms,game_ms,draw_ms"])
 	var mark := [0, 0, 0]          # when the frame began, when the game had finished with it, when it was drawn
 	RenderingServer.frame_pre_draw.connect(func() -> void: mark[1] = Time.get_ticks_usec())

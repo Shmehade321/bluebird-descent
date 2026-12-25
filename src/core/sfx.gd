@@ -2,6 +2,8 @@ extends Node
 ## Sound. One-shots use a small pool of players; loops fade by name.
 
 const LOOPS := ["wind", "glide", "carve", "powder", "avalanche", "grind", "crowd"]
+const SHOTS := ["beep", "crash", "gate", "go", "jump", "land", "ring", "split_bad", "split_good", "trick", "win"]
+var _held: Array[AudioStream] = []      # kept loaded, so no race waits for the disk
 var _pool: Array[AudioStreamPlayer] = []
 var _loops := {}
 var _want := {}
@@ -12,6 +14,7 @@ var _tween: Tween
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for n: String in SHOTS: _held.append(load("res://assets/audio/%s.ogg" % n))
 	for i in 10:
 		var p := AudioStreamPlayer.new(); p.bus = "Effects"; add_child(p); _pool.append(p)
 	for n: String in LOOPS:
