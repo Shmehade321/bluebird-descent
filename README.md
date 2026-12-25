@@ -109,4 +109,8 @@ The first build downloads Godot 4.8 into `.tools` and checks it against the publ
 - [docs/PRODUCT.md](docs/PRODUCT.md): the season, disciplines, medals, gear and settings
 - [docs/DESIGN.md](docs/DESIGN.md): how the game is built, with diagrams
 - [docs/SECURITY.md](docs/SECURITY.md): what the game can touch, and how to report a problem
-- [THIRD_PARTY.md](THIRD_PARTY.md): credits and licenses
+- [THIRD_PARTY.md](THIRD_PARTY.md): credits and licenses of work by others
+
+## License
+
+The code is open source under the [GNU GPL version 3](LICENSE). The original artwork, sound and music, and the name Bluebird Descent, are reserved. If you share a game built from this code, publish its source under the same license, use your own artwork and pick a different name. [LICENSING.md](LICENSING.md) has the details.

@@ -21,7 +21,7 @@ if (-not (Test-Path (Join-Path $tpl 'windows_release_x86_64.exe'))) {
 New-Item -ItemType File -Force (Join-Path $root 'build\.gdignore') | Out-Null
 & $exe --headless --path $root --import | Out-Null
 & $exe --headless --path $root --export-release Windows (Join-Path $root 'build\game\BluebirdDescent.exe') | Out-Null
-Copy-Item (Join-Path $root 'THIRD_PARTY.md') (Join-Path $root 'build\game')
+Copy-Item (Join-Path $root 'LICENSE'), (Join-Path $root 'LICENSING.md'), (Join-Path $root 'THIRD_PARTY.md') (Join-Path $root 'build\game')
 Copy-Item (Join-Path $root 'assets\fonts\OFL-Barlow.txt') (Join-Path $root 'build\game')
 if (-not (Test-Path (Join-Path $root 'build\game\BluebirdDescent.pck'))) { throw 'Export failed' }
 "Built $root\build\game\BluebirdDescent.exe"
