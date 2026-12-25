@@ -37,7 +37,8 @@ func _first_run_preset() -> void:
 	for k in ["hd graphics", "uhd graphics", "vega 3", "geforce mx1", "gt 7", "llvmpipe", "basic render", "software renderer"]: if k in gpu: p = 0
 	if "apple m" in gpu and not OS.has_feature("mobile"): p = 2
 	if OS.get_processor_count() <= 4: p = mini(p, 1)
-	Settings.preset = p; Settings.tuned = true; Settings.apply(); Settings.store()
+	Settings.preset = p; Settings.tuned = true; Settings.apply()
+	if not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a == "--windowed" or a.begins_with("--probe=")): Settings.store()   # a test run must not leave its window size to the player
 
 
 func _make_veil() -> void:

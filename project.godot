@@ -43,6 +43,8 @@ common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
 
 [rendering]
+
+gl_compatibility/driver.macos="opengl3_angle"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=1

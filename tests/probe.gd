@@ -13,9 +13,10 @@ func begin(arg: String) -> void:
 			if p.size() > 4: _wear = p[4].split(",")
 			_shots(p[1], p[2], p[3])
 		"bench": _bench(p[1], p[2])
+		"smooth": _smooth(p[1], p[2])
 		"pages": _pages(p[1])
 		"gallery": _gallery(p[1])
-		"seq": _seq(p[1], p[2], float(p[3]), int(p[4]))
+		"seq": _seq(p[1], p[2], float(p[3]), int(p[4]), float(p[5]) if p.size() > 5 else 0.05)
 		"play", "unit":
 			var t: Node = load("res://tests/%s.gd" % p[0]).new(); add_child(t); t.begin(p[1], p[2] if p.size() > 2 else "")
 
@@ -36,7 +37,7 @@ func _go(id: String) -> void:
 ## Times are seconds of racing; "i2" means 2 seconds into the intro, "end" the results page.
 ## "far:20", "helmet:20", "back:20" and "pause:20" change the view at that time. "air:20" waits for the first jump with a trick after it.
 func _shots(id: String, out: String, times: String) -> void:
-	_out = out
+	_out = out; Settings.dynamic = false      # a sped-up clock looks like slow frames and would blur the picture
 	await _go(id)
 	for word in times.split(","):
 		var t := word.get_slice(":", word.get_slice_count(":") - 1); var how := word.get_slice(":", 0) if ":" in word else ""
@@ -97,6 +98,57 @@ func _bench(id: String, out: String) -> void:
 	get_tree().quit()
 
 
+## Switches single costs off to find what a frame spends: --off=msaa,glow,shadow,trees,spray,flakes,hud,post --scale=0.7
+func _strip() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scale="): Settings.dynamic = false; get_window().scaling_3d_scale = float(a.trim_prefix("--scale="))
+		if not a.begins_with("--off="): continue
+		var off := a.trim_prefix("--off=").split(","); var run := Game.run
+		if "msaa" in off: get_window().msaa_3d = Viewport.MSAA_DISABLED
+		if "glow" in off: run.get_node("Env").environment.glow_enabled = false
+		if "shadow" in off: run.get_node("Sun").shadow_enabled = false
+		if "hud" in off: run.hud.visible = false
+		if "lens" in off: run.hud._lens.visible = false
+		if "flakes" in off and run.flakes: run.flakes.visible = false
+		if "views" in off: for r in run.racers: r.view.visible = false; r.spray.visible = false
+		if "trees" in off: for m in run.mountain.find_children("*", "MultiMeshInstance3D", true, false): m.visible = false
+
+
+## What a player sees, with the settings a player has: vertical sync, automatic resolution and all. Writes one JSON line per run and a frame log.
+## "judder" is how far the motion shown strays from the time the frame was on screen. Zero is perfectly even.
+func _smooth(id: String, out: String) -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--preset="): Settings.preset = int(a.trim_prefix("--preset=")); Settings.apply()
+	await get_tree().create_timer(1.5).timeout
+	await _go(id)
+	_strip(); var secs := 25.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--secs="): secs = float(a.trim_prefix("--secs="))
+		if a.begins_with("--cap="): Engine.max_fps = int(a.trim_prefix("--cap="))   # 0 is the old, unpaced behaviour
+		if a.begins_with("--jitterfix="): Engine.physics_jitter_fix = float(a.trim_prefix("--jitterfix="))
+	var hz := DisplayServer.screen_get_refresh_rate(); hz = hz if hz > 1.0 else 60.0
+	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	var ticks := float(Engine.physics_ticks_per_second); var log := PackedStringArray(["phase,ms,shown_ms,scale,cpu_ms,gpu_ms"])
+	var n := 0; var late := 0; var hitch := 0; var err := 0.0; var worst := 0.0; var early := 0.0; var lo := 1.0; var sum := 0.0; var moves := 0; var total := 0.0; var cpu := 0.0; var gpu := 0.0
+	var last := Time.get_ticks_usec(); var shown := Engine.get_physics_frames() + Engine.get_physics_interpolation_fraction(); var scale := Settings.res_scale
+	while Game.run and Game.run.time < secs and Game.run.phase <= Run.Phase.RACE:
+		if Game.run.phase == Run.Phase.INTRO and Game.run._t > 3.0: Game.run.start_countdown()
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec(); var ms := (now - last) / 1000.0; last = now
+		var s := Engine.get_physics_frames() + Engine.get_physics_interpolation_fraction(); var step := (s - shown) * 1000.0 / ticks; shown = s
+		var c := RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(); var g := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		log.append("%d,%.2f,%.2f,%.2f,%.2f,%.2f" % [Game.run.phase, ms, step, Settings.res_scale, c, g])
+		if Game.run.phase != Run.Phase.RACE: early = maxf(early, ms); continue
+		var want := maxf(roundf(ms * hz / 1000.0), 1.0) * 1000.0 / hz
+		n += 1; total += ms; worst = maxf(worst, ms); err += (step - want) * (step - want); late += int(ms > 1500.0 / hz); hitch += int(ms > 50.0); cpu += c; gpu += g
+		sum += Settings.res_scale; lo = minf(lo, Settings.res_scale); moves += int(scale != Settings.res_scale); scale = Settings.res_scale
+	var r := {event = id, preset = Settings.PRESETS[Settings.preset], gpu = RenderingServer.get_video_adapter_name(), size = "%dx%d" % [get_window().size.x, get_window().size.y], hz = hz, fps = snappedf(n * 1000.0 / total, 0.1), late_pct = snappedf(late * 100.0 / n, 0.01), hitches = hitch, worst_ms = snappedf(worst, 0.1), worst_before_start_ms = snappedf(early, 0.1), judder_ms = snappedf(sqrt(err / n), 0.01), scale_avg = snappedf(sum / n, 0.01), scale_min = snappedf(lo, 0.01), scale_changes = moves, cpu_ms = snappedf(cpu / n, 0.01), gpu_ms = snappedf(gpu / n, 0.01)}
+	print("SMOOTH ", JSON.stringify(r))
+	var f := FileAccess.open(out + ".json", FileAccess.READ_WRITE if FileAccess.file_exists(out + ".json") else FileAccess.WRITE); f.seek_end(); f.store_line(JSON.stringify(r)); f.close()
+	FileAccess.open("%s_%s.csv" % [out, id], FileAccess.WRITE).store_string("\n".join(log))
+	get_tree().quit()
+
+
 func _pages(out: String) -> void:
 	_out = out
 	Save.data.cash = 5000; Save.data.medals = {home_1 = 3, home_2 = 2, vt_1 = 1}; Save.data.best = {home_1 = 2100.0, home_2 = 66.2, vt_1 = 55.3}
@@ -130,15 +182,15 @@ func _gallery(out: String) -> void:
 
 
 ## A strip of frames 1/20 s apart, for spotting popping, flicker and seams in motion.
-func _seq(id: String, out: String, from: float, n: int) -> void:
-	_out = out
+func _seq(id: String, out: String, from: float, n: int, step: float) -> void:
+	_out = out; Settings.dynamic = false
 	await _go(id)
 	Game.run.start_countdown()
 	while Game.run.time < from:
 		Engine.time_scale = 4.0 if Game.run.time < from - 1.0 else 1.0
 		await get_tree().process_frame
 	for i in n:
-		var t := from + i * 0.05
+		var t := from + i * step
 		Engine.time_scale = 0.12
 		while Game.run.time < t: await get_tree().process_frame
 		await _snap("%s_seq%02d" % [id, i])
